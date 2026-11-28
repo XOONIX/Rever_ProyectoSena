@@ -20,12 +20,18 @@ namespace rever.Controllers
         private readonly IConfiguration _configuration;
         private readonly IUsuarioRepository _usuarioRepository;
         private readonly IEmailService _emailService;
+        private readonly ILogger<AuthController>? _logger;
 
-        public AuthController(IConfiguration configuration, IUsuarioRepository usuarioRepository, IEmailService emailService)
+        public AuthController(
+            IConfiguration configuration,
+            IUsuarioRepository usuarioRepository,
+            IEmailService emailService,
+            ILogger<AuthController>? logger = null)
         {
             _configuration = configuration;
             _usuarioRepository = usuarioRepository;
             _emailService = emailService;
+            _logger = logger;
         }
 
         private static bool EsUrlLocal(string url) =>
@@ -35,9 +41,16 @@ namespace rever.Controllers
         private string ObtenerBaseUrlBackend()
         {
             var appOrigin = Request.Headers["X-App-Origin"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500"))
+            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500") && !EsUrlLocal(appOrigin))
             {
                 return appOrigin.TrimEnd('/');
+            }
+
+            var codespaceName = Environment.GetEnvironmentVariable("CODESPACE_NAME");
+            if (!string.IsNullOrWhiteSpace(codespaceName))
+            {
+                var domain = Environment.GetEnvironmentVariable("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN") ?? "app.github.dev";
+                return $"https://{codespaceName}-7015.{domain}";
             }
 
             var origin = Request.Headers.Origin.FirstOrDefault();
@@ -56,18 +69,16 @@ namespace rever.Controllers
                 }
             }
 
-            var codespaceName = Environment.GetEnvironmentVariable("CODESPACE_NAME");
-            if (!string.IsNullOrWhiteSpace(codespaceName))
-            {
-                var domain = Environment.GetEnvironmentVariable("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN") ?? "app.github.dev";
-                return $"https://{codespaceName}-7015.{domain}";
-            }
-
             var forwardedHost = Request.Headers["X-Forwarded-Host"].FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(forwardedHost) && !forwardedHost.StartsWith("localhost", StringComparison.OrdinalIgnoreCase))
             {
                 var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? "https";
                 return $"{forwardedProto}://{forwardedHost}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500"))
+            {
+                return appOrigin.TrimEnd('/');
             }
 
             return $"{Request.Scheme}://{Request.Host}";
@@ -173,7 +184,9 @@ namespace rever.Controllers
                 return StatusCode(500, "Error interno al crear el usuario.");
             }
 
-            string confirmationLink = $"{ObtenerBaseUrlBackend()}/api/Auth/ConfirmEmail?email={Uri.EscapeDataString(nuevoUsuario.Correo)}&token={Uri.EscapeDataString(confirmationToken)}";
+            var baseUrlBackend = ObtenerBaseUrlBackend();
+            _logger?.LogInformation("Generando enlace de confirmacion con base URL: {BaseUrl}", baseUrlBackend);
+            string confirmationLink = $"{baseUrlBackend}/api/Auth/ConfirmEmail?email={Uri.EscapeDataString(nuevoUsuario.Correo)}&token={Uri.EscapeDataString(confirmationToken)}";
 
             string emailBody = $@"
                 <div style='font-family: Arial, sans-serif; padding: 20px;'>
