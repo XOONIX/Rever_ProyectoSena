@@ -3,6 +3,128 @@
    ═══════════════════════════════════════════════════════ */
 
 /* ──────────────────────────────────────────────────────
+   1. ESTADO GLOBAL
+   (SECCIÓN RECONSTRUIDA: faltaba en el archivo original)
+   ────────────────────────────────────────────────────── */
+const estado = {
+  vista_admin_actual: "tablero",
+  filtro_inmuebles: "todos",
+  busqueda_inmuebles: "",
+  inmueble_detalle_id: null,
+  filtro_reportes: "todos",
+  filtro_usuarios: "todos",
+  busqueda_usuarios: "",
+  filtro_vendedor_arrendatario: "todos",
+  busqueda_vendedor_arrendatario: "",
+  menu_usuario_admin_abierto: false,
+};
+
+/* ──────────────────────────────────────────────────────
+   2. DATOS DE EJEMPLO
+   (SECCIÓN RECONSTRUIDA: reemplázala por tus datos reales
+    o por la carga desde tu API/base de datos)
+   ────────────────────────────────────────────────────── */
+// Imagen de relleno (no depende de internet)
+function imagen_placeholder(texto, color) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" fill="#fff" font-family="Arial" font-size="28" text-anchor="middle" dominant-baseline="middle">${texto}</text></svg>`;
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+}
+
+const inmuebles = [
+  {
+    id: 1, nombre: "Casa Colonial Quinta", ciudad: "Bogotá", tipo: "Casa",
+    propietario: "Carlos Mendoza", correo_prop: "carlos.mendoza@mail.com", telefono_prop: "+57 310 555 0101",
+    precio: "$4.500.000", estado: "verificada", fecha: "12 jun 2026",
+    foto: imagen_placeholder("Casa Colonial", "#8B6F47"),
+    fotos: [imagen_placeholder("Casa Colonial 1", "#8B6F47"), imagen_placeholder("Casa Colonial 2", "#A58A5E")],
+    descripcion: "Casa colonial restaurada con patio central y amplios espacios.",
+    amenidades: ["Patio", "Parqueadero", "Chimenea"],
+    direccion: "Cra 5 # 12-34", area: 220, habitaciones: 4, banos: 3,
+  },
+  {
+    id: 2, nombre: "Finca El Remanso", ciudad: "Villa de Leyva", tipo: "Finca",
+    propietario: "María Fernanda Ruiz", correo_prop: "maria.ruiz@mail.com", telefono_prop: "+57 311 555 0202",
+    precio: "$6.800.000", estado: "verificada", fecha: "11 jun 2026",
+    foto: imagen_placeholder("Finca El Remanso", "#4F7942"),
+    fotos: [imagen_placeholder("Finca 1", "#4F7942"), imagen_placeholder("Finca 2", "#6A9A5B")],
+    descripcion: "Finca campestre con piscina, zonas verdes y vista a la montaña.",
+    amenidades: ["Piscina", "Zona BBQ", "Jardín"],
+    direccion: "Vereda Sutamarchán km 3", area: 1500, habitaciones: 5, banos: 4,
+  },
+  {
+    id: 3, nombre: "Apartaestudio 304", ciudad: "Medellín", tipo: "Apartaestudio",
+    propietario: "Andrés Gómez", correo_prop: "andres.gomez@mail.com", telefono_prop: "+57 312 555 0303",
+    precio: "$1.600.000", estado: "rechazada", fecha: "11 jun 2026",
+    foto: imagen_placeholder("Apartaestudio 304", "#5B6C8F"),
+    fotos: [imagen_placeholder("Apartaestudio 1", "#5B6C8F")],
+    descripcion: "Apartaestudio amoblado cerca a la estación del metro.",
+    amenidades: ["Amoblado", "Internet"],
+    direccion: "Calle 10 # 40-22", area: 38, habitaciones: 0, banos: 1,
+  },
+  {
+    id: 4, nombre: "Penthouse Vista", ciudad: "Cartagena", tipo: "Penthouse",
+    propietario: "Laura Beltrán", correo_prop: "laura.beltran@mail.com", telefono_prop: "+57 313 555 0404",
+    precio: "$9.200.000", estado: "pendiente", fecha: "12 jun 2026",
+    foto: imagen_placeholder("Penthouse Vista", "#2F4858"),
+    fotos: [imagen_placeholder("Penthouse 1", "#2F4858"), imagen_placeholder("Penthouse 2", "#3E6075")],
+    descripcion: "Penthouse con terraza panorámica frente al mar.",
+    amenidades: ["Terraza", "Jacuzzi", "Gimnasio"],
+    direccion: "Av. San Martín # 8-10", area: 180, habitaciones: 3, banos: 3,
+  },
+  {
+    id: 5, nombre: "Oficina Centro Ejecutivo", ciudad: "Bogotá", tipo: "Oficina",
+    propietario: "Jorge Salcedo", correo_prop: "jorge.salcedo@mail.com", telefono_prop: "+57 314 555 0505",
+    precio: "$3.100.000", estado: "pendiente", fecha: "10 jun 2026",
+    foto: imagen_placeholder("Oficina Centro", "#6B6B6B"),
+    fotos: [imagen_placeholder("Oficina 1", "#6B6B6B")],
+    descripcion: "Oficina en edificio corporativo con recepción y sala de juntas.",
+    amenidades: ["Recepción", "Sala de juntas", "Parqueadero"],
+    direccion: "Cra 7 # 71-21", area: 95, habitaciones: 0, banos: 2,
+  },
+];
+
+const reportes = [
+  { id: 1, tipo: "Fotos falsas", inmueble: "Penthouse Vista", inmueble_id: 4, reportante: "Pedro Ramírez",
+    correo_rep: "pedro.ramirez@mail.com", estado: "abierto", fecha: "12 jun 2026",
+    descripcion: "Las fotos publicadas no corresponden al inmueble real.", evidencia: "", expandido: false },
+  { id: 2, tipo: "Precio engañoso", inmueble: "Casa Colonial Quinta", inmueble_id: 1, reportante: "Sofía Herrera",
+    correo_rep: "sofia.herrera@mail.com", estado: "abierto", fecha: "11 jun 2026",
+    descripcion: "El precio final cobrado es distinto al publicado.", evidencia: "", expandido: false },
+  { id: 3, tipo: "Información incorrecta", inmueble: "Finca El Remanso", inmueble_id: 2, reportante: "Daniel Torres",
+    correo_rep: "daniel.torres@mail.com", estado: "revision", fecha: "10 jun 2026",
+    descripcion: "El área indicada no coincide con la real.", evidencia: "", expandido: false },
+  { id: 4, tipo: "Inmueble no disponible", inmueble: "Apartaestudio 304", inmueble_id: 3, reportante: "Camila Ortiz",
+    correo_rep: "camila.ortiz@mail.com", estado: "resuelto", fecha: "09 jun 2026",
+    descripcion: "El inmueble ya fue arrendado.", evidencia: "", expandido: false },
+  { id: 5, tipo: "Spam", inmueble: "Oficina Centro Ejecutivo", inmueble_id: 5, reportante: "Luis Prieto",
+    correo_rep: "luis.prieto@mail.com", estado: "descartado", fecha: "08 jun 2026",
+    descripcion: "Publicación duplicada.", evidencia: "", expandido: false },
+];
+
+const usuarios = [
+  { id: 1, nombre: "Carlos Mendoza", iniciales: "CM", correo: "carlos.mendoza@mail.com", tipo: "propietario",
+    tipo_documento: "CC", numero_documento: "1012345678", telefono: "+57 310 555 0101", inmuebles: 1, registro: "01 mar 2026" },
+  { id: 2, nombre: "María Fernanda Ruiz", iniciales: "MR", correo: "maria.ruiz@mail.com", tipo: "propietario",
+    tipo_documento: "CC", numero_documento: "52345678", telefono: "+57 311 555 0202", inmuebles: 1, registro: "15 mar 2026" },
+  { id: 3, nombre: "Pedro Ramírez", iniciales: "PR", correo: "pedro.ramirez@mail.com", tipo: "comprador",
+    tipo_documento: "CC", numero_documento: "80123456", telefono: "+57 315 555 0606", inmuebles: 0, registro: "02 abr 2026" },
+  { id: 4, nombre: "Sofía Herrera", iniciales: "SH", correo: "sofia.herrera@mail.com", tipo: "comprador",
+    tipo_documento: "CE", numero_documento: "", telefono: "", inmuebles: 0, registro: "20 abr 2026" },
+];
+
+const vendedor_arrendatario = [
+  { id: 1, nombre: "Carlos Mendoza", iniciales: "CM", tipo: "vendedor", cedula: "1012345678",
+    correo: "carlos.mendoza@mail.com", telefono: "+57 310 555 0101", direccion: "Cra 5 # 12-34, Bogotá",
+    estado: "activo", inmuebles: 1, observaciones: "" },
+  { id: 2, nombre: "Camila Ortiz", iniciales: "CO", tipo: "arrendatario", cedula: "1098765432",
+    correo: "camila.ortiz@mail.com", telefono: "+57 316 555 0707", direccion: "Calle 10 # 40-22, Medellín",
+    estado: "pendiente", inmuebles: 1, observaciones: "Pendiente de validar contrato." },
+  { id: 3, nombre: "Jorge Salcedo", iniciales: "JS", tipo: "vendedor", cedula: "79876543",
+    correo: "jorge.salcedo@mail.com", telefono: "+57 314 555 0505", direccion: "Cra 7 # 71-21, Bogotá",
+    estado: "inactivo", inmuebles: 0, observaciones: "" },
+];
+
+/* ──────────────────────────────────────────────────────
    3. TEXTOS / CONFIG
    ────────────────────────────────────────────────────── */
 const config_estado_inmueble = {
@@ -94,7 +216,7 @@ function renderizar_tablero() {
   const total_pendientes = inmuebles.filter((i) => i.estado === "pendiente").length;
   const total_rechazadas = inmuebles.filter((i) => i.estado === "rechazada").length;
   const total_inmuebles = inmuebles.length;
-  const total_reportes = reportes.filter((r) => r.estado === "abierto").length;
+  const total_reportes = reportes.filter((r) => r.estado === "abierto" || r.estado === "revision").length;
 
   const el = (id, val) => {
     const node = document.getElementById(id);
@@ -133,13 +255,13 @@ function renderizar_tablero() {
    6. RENDERIZAR INMUEBLES
    ────────────────────────────────────────────────────── */
 function renderizar_inmuebles() {
-  const filtrados = filtrar_inmuebles();
+  const filtrados = filtrar_inmuebles_lista();
 
   renderizar_tabla_inmuebles(filtrados);
   renderizar_cards_inmuebles(filtrados);
 }
 
-function filtrar_inmuebles() {
+function filtrar_inmuebles_lista() {
   return inmuebles.filter((i) => {
     const coincide_filtro = estado.filtro_inmuebles === "todos" || i.estado === estado.filtro_inmuebles;
     const termino = estado.busqueda_inmuebles.toLowerCase();
