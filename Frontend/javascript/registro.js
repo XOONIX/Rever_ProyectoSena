@@ -1,4 +1,4 @@
-const API_BASE = window.location.port === '5500' ? 'https://localhost:7015/api' : '/api';
+var API_BASE = globalThis.API_BASE || (globalThis.location.port === '5500' ? 'https://localhost:7015/api' : '/api');
 
 function alternar_visibilidad_contrasena(id_campo, boton) {
     var campo = document.getElementById(id_campo);
