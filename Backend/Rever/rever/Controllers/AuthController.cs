@@ -28,12 +28,32 @@ namespace rever.Controllers
             _emailService = emailService;
         }
 
+        private static bool EsUrlLocal(string url) =>
+            url.Contains("://localhost", StringComparison.OrdinalIgnoreCase) ||
+            url.Contains("://127.0.0.1", StringComparison.OrdinalIgnoreCase);
+
         private string ObtenerBaseUrlBackend()
         {
+            var appOrigin = Request.Headers["X-App-Origin"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500"))
+            {
+                return appOrigin.TrimEnd('/');
+            }
+
             var origin = Request.Headers.Origin.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(origin) && !origin.Contains(":5500"))
+            if (!string.IsNullOrWhiteSpace(origin) && !origin.Contains(":5500") && !EsUrlLocal(origin))
             {
                 return origin.TrimEnd('/');
+            }
+
+            var referer = Request.Headers.Referer.FirstOrDefault();
+            if (Uri.TryCreate(referer, UriKind.Absolute, out var refererUri))
+            {
+                var refererBase = refererUri.GetLeftPart(UriPartial.Authority);
+                if (!refererBase.Contains(":5500") && !EsUrlLocal(refererBase))
+                {
+                    return refererBase.TrimEnd('/');
+                }
             }
 
             var codespaceName = Environment.GetEnvironmentVariable("CODESPACE_NAME");
@@ -44,7 +64,7 @@ namespace rever.Controllers
             }
 
             var forwardedHost = Request.Headers["X-Forwarded-Host"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(forwardedHost))
+            if (!string.IsNullOrWhiteSpace(forwardedHost) && !forwardedHost.StartsWith("localhost", StringComparison.OrdinalIgnoreCase))
             {
                 var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? "https";
                 return $"{forwardedProto}://{forwardedHost}";
@@ -55,10 +75,11 @@ namespace rever.Controllers
 
         private string ObtenerBaseUrlFrontend()
         {
-            var origin = Request.Headers.Origin.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(origin) && origin.Contains(":5500"))
+            var appOrigin = Request.Headers["X-App-Origin"].FirstOrDefault()
+                            ?? Request.Headers.Origin.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(appOrigin) && appOrigin.Contains(":5500"))
             {
-                return $"{origin.TrimEnd('/')}/Frontend/html";
+                return $"{appOrigin.TrimEnd('/')}/Frontend/html";
             }
 
             return $"{ObtenerBaseUrlBackend()}/html";

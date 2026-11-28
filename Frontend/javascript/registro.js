@@ -49,7 +49,10 @@ document.getElementById('formulario_registro').addEventListener('submit', async 
     try {
         const respuesta = await fetch(`${API_BASE}/Auth/Register`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-App-Origin': window.location.origin
+            },
             body: JSON.stringify(datosRegistro)
         });
 
