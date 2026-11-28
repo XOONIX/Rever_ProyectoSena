@@ -249,7 +249,9 @@ namespace rever.Controllers
                 return StatusCode(500, "Error interno al procesar la solicitud.");
             }
 
-            string resetLink = $"{ObtenerBaseUrlFrontend()}/recuperar_contrasena.html?email={Uri.EscapeDataString(usuario.Correo)}&token={Uri.EscapeDataString(resetToken)}";
+            var baseUrlFrontend = ObtenerBaseUrlFrontend();
+            _logger?.LogInformation("Generando enlace de recuperacion con base URL: {BaseUrl}", baseUrlFrontend);
+            string resetLink = $"{baseUrlFrontend}/login.html?reset=true&email={Uri.EscapeDataString(usuario.Correo)}&token={Uri.EscapeDataString(resetToken)}";
 
             string emailBody = $@"
                 <div style='font-family: Arial, sans-serif; padding: 20px;'>
