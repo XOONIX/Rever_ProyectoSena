@@ -69,6 +69,30 @@ namespace rever.Repositories
 
         public async Task<bool> DeleteInmueble(Inmueble Inmueble)
         {
+            var imagenes = await _context.Imagen
+                .Where(img => img.IdInmueble == Inmueble.IdInmueble)
+                .ToListAsync();
+            if (imagenes.Count > 0)
+            {
+                _context.Imagen.RemoveRange(imagenes);
+            }
+
+            var caracteristicas = await _context.InmuebleCaracteristica
+                .Where(ic => ic.IdInmueble == Inmueble.IdInmueble)
+                .ToListAsync();
+            if (caracteristicas.Count > 0)
+            {
+                _context.InmuebleCaracteristica.RemoveRange(caracteristicas);
+            }
+
+            var contactos = await _context.Contacto
+                .Where(c => c.IdInmueble == Inmueble.IdInmueble)
+                .ToListAsync();
+            if (contactos.Count > 0)
+            {
+                _context.Contacto.RemoveRange(contactos);
+            }
+
             _context.Inmueble.Remove(Inmueble);
             await _context.SaveChangesAsync();
             return true;
@@ -78,12 +102,18 @@ namespace rever.Repositories
 
         public async Task<IEnumerable<InmuebleListadoDto>> GetListadoAsync()
         {
+            var idEstadoAprobado = await _context.EstadoPublicacion
+                .Where(e => e.Nombre.ToLower() == "aprobado")
+                .Select(e => (int?)e.IdEstado)
+                .FirstOrDefaultAsync() ?? 2;
+
             return await _context.Inmueble
                 .Include(i => i.Localidad).ThenInclude(l => l!.Ciudad)
                 .Include(i => i.TipoInmueble)
                 .Include(i => i.ModoTransaccion)
                 .Include(i => i.Imagenes)
                 .Include(i => i.InmuebleCaracteristicas).ThenInclude(ic => ic.Caracteristica)
+                .Where(i => i.IdEstado == idEstadoAprobado)
                 .Select(i => new InmuebleListadoDto
                 {
                     IdInmueble = i.IdInmueble,
@@ -99,6 +129,9 @@ namespace rever.Repositories
                     Ciudad = i.Localidad!.Ciudad!.Nombre,
                     Localidad = i.Localidad!.Nombre,
                     ImagenUrl = i.Imagenes.Where(img => img.Portada).Select(img => img.Url).FirstOrDefault() ?? i.Imagenes.Select(img => img.Url).FirstOrDefault(),
+                    Direccion = i.Direccion,
+                    Latitud = i.Latitud,
+                    Longitud = i.Longitud,
                     Caracteristicas = i.InmuebleCaracteristicas.Select(ic => ic.Caracteristica!.Nombre).ToList(),
                 })
                 .ToListAsync();
@@ -141,9 +174,102 @@ namespace rever.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<IEnumerable<InmuebleAdminDto>> GetListadoAdminAsync()
+        {
+            return await _context.Inmueble
+                .Include(i => i.Localidad).ThenInclude(l => l!.Ciudad)
+                .Include(i => i.TipoInmueble)
+                .Include(i => i.ModoTransaccion)
+                .Include(i => i.EstadoPublicacion)
+                .Include(i => i.Usuario)
+                .Include(i => i.Imagenes)
+                .Include(i => i.InmuebleCaracteristicas).ThenInclude(ic => ic.Caracteristica)
+                .OrderByDescending(i => i.FechaPublicacion)
+                .ThenByDescending(i => i.IdInmueble)
+                .Select(i => new InmuebleAdminDto
+                {
+                    IdInmueble = i.IdInmueble,
+                    Titulo = i.Titulo,
+                    Descripcion = i.Descripcion,
+                    Precio = i.Precio,
+                    Direccion = i.Direccion,
+                    Ciudad = i.Localidad != null && i.Localidad.Ciudad != null ? i.Localidad.Ciudad.Nombre : null,
+                    Localidad = i.Localidad != null ? i.Localidad.Nombre : null,
+                    Tipo = i.TipoInmueble != null ? i.TipoInmueble.Nombre : null,
+                    Modo = i.ModoTransaccion != null ? i.ModoTransaccion.Nombre.ToLower() : null,
+                    Habitaciones = i.Habitaciones,
+                    Banos = i.Baños,
+                    MetrosCuadrados = i.MetrosCuadrados,
+                    Pisos = i.Pisos,
+                    Estrato = i.Estrato,
+                    IdEstado = i.IdEstado,
+                    Estado = i.EstadoPublicacion != null ? i.EstadoPublicacion.Nombre : null,
+                    FechaPublicacion = i.FechaPublicacion,
+                    IdUsuario = i.IdUsuario,
+                    Propietario = i.Usuario != null ? i.Usuario.Nombre : null,
+                    CorreoPropietario = i.Usuario != null ? i.Usuario.Correo : null,
+                    TelefonoPropietario = i.Usuario != null ? i.Usuario.Telefono : null,
+                    ImagenUrl = i.Imagenes
+                        .OrderByDescending(img => img.Portada)
+                        .ThenBy(img => img.IdImagen)
+                        .Select(img => img.Url)
+                        .FirstOrDefault(),
+                    Imagenes = i.Imagenes
+                        .OrderByDescending(img => img.Portada)
+                        .ThenBy(img => img.IdImagen)
+                        .Select(img => new InmuebleImagenAdminDto
+                        {
+                            IdImagen = img.IdImagen,
+                            Url = img.Url,
+                            Portada = img.Portada
+                        })
+                        .ToList(),
+                    Caracteristicas = i.InmuebleCaracteristicas
+                        .Where(ic => ic.Caracteristica != null)
+                        .Select(ic => ic.Caracteristica!.Nombre)
+                        .ToList(),
+                })
+                .ToListAsync();
+        }
+
+        public async Task<bool> ActualizarEstadoAsync(int idInmueble, int idEstado)
+        {
+            var estadoExiste = await _context.EstadoPublicacion.AnyAsync(e => e.IdEstado == idEstado);
+            if (!estadoExiste)
+            {
+                throw new ArgumentException($"El estado de publicación con ID {idEstado} no existe.");
+            }
+
+            var inmueble = await _context.Inmueble.FirstOrDefaultAsync(i => i.IdInmueble == idInmueble);
+            if (inmueble == null)
+            {
+                return false;
+            }
+
+            inmueble.IdEstado = idEstado;
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
         public async Task<Inmueble?> PostInmuebleCompleto(CrearInmuebleDto dto, int idUsuario)
         {
-            var caracIds = dto.CaracteristicasIds.Distinct().ToList();
+            var caracIds = (dto.CaracteristicasIds ?? new List<int>()).Distinct().ToList();
+            var urls = (dto.ImagenesUrls ?? new List<string>())
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Select(u => u.Trim())
+                .ToList();
+
+            if (urls.Any(u => u.Length > 255))
+                throw new ArgumentException("Cada URL de imagen no puede superar los 255 caracteres.");
+
+            var nuevasCaracteristicas = (dto.NuevasCaracteristicas ?? new List<string>())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim())
+                .DistinctBy(c => c.ToLowerInvariant())
+                .ToList();
+
+            if (nuevasCaracteristicas.Any(c => c.Length > 100))
+                throw new ArgumentException("El nombre de una característica no puede superar los 100 caracteres.");
 
             // Validar que la localidad exista (solo lectura, fuera de la transacción)
             var localidadExiste = await _context.Localidad
@@ -193,20 +319,50 @@ namespace rever.Repositories
                     _context.Inmueble.Add(inmueble);
                     await _context.SaveChangesAsync();   // aquí se genera IdInmueble
 
-                    if (caracIds.Count > 0)
+                    var idsFinalesCaracteristicas = new HashSet<int>(caracIds);
+
+                    if (nuevasCaracteristicas.Count > 0)
+                    {
+                        var catalogoActual = await _context.Caracteristica.ToListAsync();
+                        var porNombre = catalogoActual
+                            .GroupBy(c => c.Nombre.Trim().ToLowerInvariant())
+                            .ToDictionary(g => g.Key, g => g.First().IdCaracteristica);
+
+                        var porCrear = new List<Caracteristica>();
+                        foreach (var nombreRaw in nuevasCaracteristicas)
+                        {
+                            var clave = nombreRaw.ToLowerInvariant();
+                            if (porNombre.TryGetValue(clave, out var idExistente))
+                            {
+                                idsFinalesCaracteristicas.Add(idExistente);
+                            }
+                            else
+                            {
+                                var capitalizado = char.ToUpper(nombreRaw[0]) + nombreRaw.Substring(1);
+                                porCrear.Add(new Caracteristica { Nombre = capitalizado });
+                            }
+                        }
+
+                        if (porCrear.Count > 0)
+                        {
+                            _context.Caracteristica.AddRange(porCrear);
+                            await _context.SaveChangesAsync();
+                            foreach (var creada in porCrear)
+                            {
+                                idsFinalesCaracteristicas.Add(creada.IdCaracteristica);
+                            }
+                        }
+                    }
+
+                    if (idsFinalesCaracteristicas.Count > 0)
                     {
                         _context.InmuebleCaracteristica.AddRange(
-                            caracIds.Select(id => new InmuebleCaracteristica
+                            idsFinalesCaracteristicas.Select(id => new InmuebleCaracteristica
                             {
                                 IdInmueble = inmueble.IdInmueble,
                                 IdCaracteristica = id
                             }));
                     }
-
-                    var urls = dto.ImagenesUrls
-                        .Where(u => !string.IsNullOrWhiteSpace(u))
-                        .Select(u => u.Trim())
-                        .ToList();
 
                     if (urls.Count > 0)
                     {

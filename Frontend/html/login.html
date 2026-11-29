@@ -19,16 +19,20 @@
                     <h1 class="titulo_marca">Rever Inmobiliaria</h1>
                     <p class="texto_bienvenida">Bienvenido de vuelta</p>
 
-                    <form class="formulario_login">
+                    <form class="formulario_login" novalidate>
                         <div class="grupo_campo">
                             <label for="correo_electronico" class="etiqueta_campo">Correo Electrónico</label>
-                            <input type="email" id="correo_electronico" class="campo_entrada" placeholder="tu@correo.com" required>
+                            <input type="email" id="correo_electronico" class="campo_entrada" placeholder="tu@correo.com" aria-describedby="error_login_correo" required>
+                            <p id="error_login_correo" class="mensaje_error oculto" role="alert"></p>
                         </div>
 
                         <div class="grupo_campo">
                             <label for="contrasena" class="etiqueta_campo">Contraseña</label>
-                            <input type="password" id="contrasena" class="campo_entrada" placeholder="••••••••" required>
+                            <input type="password" id="contrasena" class="campo_entrada" placeholder="••••••••" aria-describedby="error_login_contrasena" required>
+                            <p id="error_login_contrasena" class="mensaje_error oculto" role="alert"></p>
                         </div>
+
+                        <div id="alerta_login_general" class="alerta_formulario_general oculto" role="alert"></div>
 
                         <button type="submit" class="boton_principal">Iniciar Sesión</button>
                     </form>
@@ -47,12 +51,10 @@
                         Google
                     </button>
 
-                    <button type="button" class="boton_google boton_olvido" onclick="mostrar_olvidaste_contrasena()">
-                        ¿Olvidaste tu contraseña?
-                    </button>
 
                     <div class="enlaces_formulario">
                         <a href="registro.html" class="enlace_registro">¿No tienes una cuenta? <span class="texto_dorado">Regístrate aquí</span></a>
+                        <a href="#recuperar" onclick="mostrar_olvidaste_contrasena(); return false;" class="enlace_registro">¿Olvidaste tu contraseña? <span class="texto_dorado">Recuperar acceso</span></a>
                     </div>
                 </div>
 

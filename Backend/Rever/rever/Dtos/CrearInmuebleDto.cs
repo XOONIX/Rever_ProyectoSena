@@ -54,6 +54,9 @@ namespace TuProyecto.DTOs
         // Listas dinámicas para la relación de tablas
         public List<int> CaracteristicasIds { get; set; } = new();
 
+        [JsonPropertyName("nuevasCaracteristicas")]
+        public List<string> NuevasCaracteristicas { get; set; } = new();
+
         [JsonPropertyName("imagenesUrls")]
         public List<string> ImagenesUrls { get; set; } = new();
     }

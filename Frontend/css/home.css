@@ -218,16 +218,17 @@ fieldset {
 /* Tarjeta y botón de ayuda por encima del mapa (Leaflet usa z-index hasta 800) */
 .mapa_fijo .tarjeta_mapa {
   position: absolute;
-  left: 1rem;
-  right: 1rem;
-  bottom: 1.5rem;
+  left: 0.875rem;
+  right: 0.875rem;
+  bottom: 0.875rem;
   z-index: 1000;
 }
 
 .mapa_fijo .boton_ayuda_mapa {
   position: absolute;
-  right: 1rem;
-  bottom: 1.5rem;
+  top: 0.875rem;
+  right: 0.875rem;
+  bottom: auto;
   z-index: 1000;
 }
 
@@ -1396,52 +1397,404 @@ fieldset {
 
 .tarjeta_mapa {
   position: absolute;
-  bottom: 2rem;
-  left: 1.5rem;
-  right: 1.5rem;
-  background-color: var(--color_blanco);
+  bottom: 0.875rem;
+  left: 0.875rem;
+  right: 0.875rem;
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--color_gris_200);
   border-radius: var(--radio_xl);
-  padding: 1.5rem;
+  padding: 0.875rem 1rem;
   box-shadow: var(--sombra_grande);
-  text-align: center;
+  text-align: left;
+}
+
+.tarjeta_mapa__encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
 .titulo_tarjeta_mapa {
   font-size: 0.9375rem;
   font-weight: 800;
   color: var(--color_oscuro);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0;
+}
+
+.badge_en_vista_mapa {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radio_completo);
+  background-color: var(--color_oro_medio);
+  color: var(--color_oscuro);
+  border: 1px solid var(--color_dorado_borde);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .descripcion_tarjeta_mapa {
   font-size: 0.75rem;
-  color: var(--color_gris_500);
+  color: var(--color_gris_600);
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 0;
+}
+
+.acciones_tarjeta_mapa {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.boton_accion_mapa {
+  flex: 1;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radio_lg);
+  background-color: var(--color_oscuro);
+  color: var(--color_blanco);
+  font-size: 0.75rem;
   font-weight: 700;
-  line-height: 1.6;
-  padding: 0 0.5rem;
+  text-align: center;
+  transition: var(--transicion_rapida);
+}
+
+.boton_accion_mapa:hover {
+  background-color: var(--color_oro_oscuro);
+}
+
+.boton_accion_mapa.activo,
+.boton_accion_mapa[aria-pressed="true"] {
+  background-color: var(--color_oro);
+  color: var(--color_oscuro);
+}
+
+.boton_accion_mapa--secundario {
+  flex: 0 0 auto;
+  background-color: var(--color_gris_100);
+  color: var(--color_oscuro);
+  border: 1px solid var(--color_gris_200);
+}
+
+.boton_accion_mapa--secundario:hover {
+  background-color: var(--color_gris_200);
+  color: var(--color_oscuro);
 }
 
 .boton_ayuda_mapa {
   position: absolute;
-  bottom: 1.5rem;
-  right: 1.5rem;
+  top: 0.875rem;
+  right: 0.875rem;
   width: 2rem;
   height: 2rem;
   background-color: var(--color_oscuro);
   color: var(--color_blanco);
+  border: 2px solid var(--color_oro);
   border-radius: 50%;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.875rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  z-index: 20;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  z-index: 1000;
   transition: var(--transicion_rapida);
 }
 
 .boton_ayuda_mapa:hover {
+  transform: scale(1.08);
+  background-color: var(--color_oro);
+  color: var(--color_oscuro);
+}
+
+.burbuja_ayuda_mapa {
+  position: absolute;
+  top: 3.35rem;
+  right: 0.875rem;
+  width: min(17.5rem, calc(100% - 1.75rem));
+  background: var(--color_oscuro);
+  color: var(--color_blanco);
+  border: 1px solid var(--color_dorado_borde);
+  border-radius: var(--radio_lg);
+  padding: 0.875rem 1rem;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  z-index: 1001;
+}
+
+.burbuja_ayuda_mapa__titulo {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--color_oro);
+  margin-bottom: 0.35rem;
+}
+
+.burbuja_ayuda_mapa__texto {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ── Marcadores personalizados y Clusters de Leaflet ── */
+.icono_leaflet_rever {
+  background: transparent !important;
+  border: none !important;
+}
+
+.marcador_cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #2b2b2b, #141414);
+  color: var(--color_blanco);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  border: 2.5px solid var(--color_oro);
+  box-shadow:
+    0 0 0 6px rgba(197, 163, 101, 0.32),
+    0 8px 18px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.marcador_cluster:hover {
   transform: scale(1.1);
+  background: linear-gradient(135deg, var(--color_oro), var(--color_oro_oscuro));
+  color: var(--color_oscuro);
+  border-color: var(--color_oscuro);
+  box-shadow:
+    0 0 0 8px rgba(197, 163, 101, 0.42),
+    0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+.marcador_cluster--pequeno {
+  width: 44px;
+  height: 44px;
+  font-size: 0.8125rem;
+}
+
+.marcador_cluster--mediano {
+  width: 52px;
+  height: 52px;
+  font-size: 0.9375rem;
+}
+
+.marcador_cluster--grande {
+  width: 62px;
+  height: 62px;
+  font-size: 1.0625rem;
+}
+
+.marcador_propiedad_pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radio_completo);
+  background-color: var(--color_oscuro);
+  color: var(--color_blanco);
+  border: 2px solid var(--color_oro);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.marcador_propiedad_pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid var(--color_oro);
+}
+
+.marcador_propiedad_pin__punto {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--color_oro);
+}
+
+.marcador_propiedad_pin--arriendo .marcador_propiedad_pin__punto {
+  background-color: var(--color_arriendo);
+}
+
+.marcador_propiedad_pin:hover,
+.marcador_propiedad_pin--activo {
+  background-color: var(--color_oro);
+  color: var(--color_oscuro);
+  border-color: var(--color_oscuro);
+  transform: translate(-50%, -106%) scale(1.06);
+}
+
+.marcador_propiedad_pin:hover::after,
+.marcador_propiedad_pin--activo::after {
+  border-top-color: var(--color_oscuro);
+}
+
+/* ── Popup de detalle de inmueble en Leaflet ── */
+.popup_leaflet_rever .leaflet-popup-content-wrapper {
+  padding: 0;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  border: 1px solid var(--color_gris_200);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.24);
+}
+
+.popup_leaflet_rever .leaflet-popup-content {
+  margin: 0;
+  width: 256px !important;
+  font-family: var(--fuente_principal);
+}
+
+.popup_leaflet_rever .leaflet-popup-close-button {
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  background: rgba(26, 26, 26, 0.78);
+  color: var(--color_blanco) !important;
+  font-size: 1rem;
+  line-height: 1.55rem;
+  text-align: center;
+  padding: 0;
+  z-index: 5;
+}
+
+.popup_leaflet_rever .leaflet-popup-close-button:hover {
+  background: var(--color_oro);
+  color: var(--color_oscuro) !important;
+}
+
+.popup_propiedad_mapa {
+  display: flex;
+  flex-direction: column;
+  background: var(--color_blanco);
+}
+
+.popup_propiedad__imagen_wrap {
+  position: relative;
+  height: 122px;
+  background: var(--color_oscuro);
+  overflow: hidden;
+}
+
+.popup_propiedad__imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.popup_propiedad__degradado {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(17, 24, 39, 0.86) 0%, rgba(17, 24, 39, 0.1) 60%);
+}
+
+.popup_propiedad__modo {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radio_completo);
+  color: var(--color_blanco);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.popup_propiedad__modo.arriendo {
+  background-color: var(--color_arriendo);
+}
+
+.popup_propiedad__modo.compra {
+  background-color: var(--color_oscuro);
+  border: 1px solid var(--color_oro);
+}
+
+.popup_propiedad__precio {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.65rem;
+  right: 0.65rem;
+  color: var(--color_blanco);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.popup_propiedad__cuerpo {
+  padding: 0.75rem 0.875rem 0.875rem;
+}
+
+.popup_propiedad__titulo {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--color_oscuro);
+  line-height: 1.3;
+  margin-bottom: 0.25rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.popup_propiedad__ubicacion {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color_gris_500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popup_propiedad__specs {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color_gris_700);
+}
+
+.popup_propiedad__apartado_accion {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--color_gris_100);
+}
+
+.popup_propiedad__boton_detalle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radio_lg);
+  background-color: var(--color_oscuro);
+  color: var(--color_blanco);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: var(--transicion_rapida);
+}
+
+.popup_propiedad__boton_detalle:hover {
+  background-color: var(--color_oro);
+  color: var(--color_oscuro);
 }
 
 

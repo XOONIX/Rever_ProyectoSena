@@ -616,5 +616,126 @@ namespace rever.Tests.Controllers
         }
 
         #endregion
+
+        #region Pruebas de Administración (Rol 1, ListarInmueblesAdmin y ActualizarEstadoInmueble)
+
+        [Fact]
+        public async Task ActualizarInmueble_AdminRol1InmuebleAjeno_RetornaOk()
+        {
+            ControllerTestHelper.AsignarUsuario(_sut, ControllerTestHelper.CrearUsuario(1, ControllerTestHelper.RolAdmin));
+            var exist = ControllerTestHelper.CrearInmueble(50, 5);
+
+            _repositoryMock
+                .Setup(r => r.GetInmuebleById(5))
+                .ReturnsAsync(exist);
+
+            _repositoryMock
+                .Setup(r => r.PutInmueble(It.IsAny<Inmueble>()))
+                .ReturnsAsync(true);
+
+            var result = await _sut.ActualizarInmueble(ControllerTestHelper.CrearInmueble(50, 5));
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+        }
+
+        [Fact]
+        public async Task EliminarInmueble_AdminRol1InmuebleAjeno_EliminaYRetornaOk()
+        {
+            ControllerTestHelper.AsignarUsuario(_sut, ControllerTestHelper.CrearUsuario(1, ControllerTestHelper.RolAdmin));
+            var inmuebleExistente = ControllerTestHelper.CrearInmueble(50, 2);
+
+            _repositoryMock
+                .Setup(r => r.GetInmuebleById(2))
+                .ReturnsAsync(inmuebleExistente);
+
+            _repositoryMock
+                .Setup(r => r.DeleteInmueble(inmuebleExistente))
+                .ReturnsAsync(true);
+
+            var result = await _sut.EliminarInmueble(2);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+        }
+
+        [Fact]
+        public async Task ListarInmueblesAdmin_RetornaOkConLista()
+        {
+            var esperado = new List<InmuebleAdminDto>
+            {
+                new InmuebleAdminDto { IdInmueble = 1, Titulo = "Casa Norte", IdEstado = 1, Estado = "pendiente" }
+            };
+
+            _repositoryMock
+                .Setup(r => r.GetListadoAdminAsync())
+                .ReturnsAsync(esperado);
+
+            var result = await _sut.ListarInmueblesAdmin();
+
+            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+            okResult.StatusCode.Should().Be(200);
+            okResult.Value.Should().BeEquivalentTo(esperado);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoInmueble_IdInvalido_RetornaBadRequest()
+        {
+            var result = await _sut.ActualizarEstadoInmueble(0, new ActualizarEstadoInmuebleDto { IdEstado = 2 });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoInmueble_DtoInvalido_RetornaBadRequest()
+        {
+            var result = await _sut.ActualizarEstadoInmueble(1, new ActualizarEstadoInmuebleDto { IdEstado = 0 });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoInmueble_NoExiste_RetornaNotFound()
+        {
+            _repositoryMock
+                .Setup(r => r.ActualizarEstadoAsync(99, 2))
+                .ReturnsAsync(false);
+
+            var result = await _sut.ActualizarEstadoInmueble(99, new ActualizarEstadoInmuebleDto { IdEstado = 2 });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(404);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoInmueble_EstadoNoExiste_RetornaBadRequest()
+        {
+            _repositoryMock
+                .Setup(r => r.ActualizarEstadoAsync(1, 999))
+                .ThrowsAsync(new ArgumentException("El estado de publicación con ID 999 no existe."));
+
+            var result = await _sut.ActualizarEstadoInmueble(1, new ActualizarEstadoInmuebleDto { IdEstado = 999 });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+            objectResult.Value.Should().Be("400: El estado de publicación con ID 999 no existe.");
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoInmueble_Valido_RetornaOk()
+        {
+            _repositoryMock
+                .Setup(r => r.ActualizarEstadoAsync(1, 2))
+                .ReturnsAsync(true);
+
+            var result = await _sut.ActualizarEstadoInmueble(1, new ActualizarEstadoInmuebleDto { IdEstado = 2 });
+
+            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+            okResult.StatusCode.Should().Be(200);
+        }
+
+        #endregion
     }
 }

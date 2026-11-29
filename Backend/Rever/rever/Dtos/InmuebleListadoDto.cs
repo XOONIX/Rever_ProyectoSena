@@ -15,6 +15,9 @@
         public string? Ciudad { get; set; }
         public string? Localidad { get; set; }
         public string? ImagenUrl { get; set; }
+        public string? Direccion { get; set; }
+        public decimal Latitud { get; set; }
+        public decimal Longitud { get; set; }
         public List<string>? Caracteristicas { get; set; }
     }
 }

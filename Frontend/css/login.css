@@ -1274,6 +1274,44 @@ table {
   border-color: #4a90e2;
 }
 
+.campo_entrada.invalido {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+.campo_entrada.valido {
+  border-color: #10b981;
+}
+
+.grupo_campo .mensaje_error,
+.grupo_checkbox .mensaje_error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.grupo_checkbox.invalido .checkmark {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+.alerta_formulario_general {
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  color: #991b1b;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.alerta_formulario_general.exito {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
 .campo_entrada::placeholder {
   color: #999;
 }
@@ -1328,6 +1366,44 @@ select.campo_entrada {
 
 select.campo_entrada:focus {
   border-color: #4a90e2;
+}
+
+.campo_entrada.invalido {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+.campo_entrada.valido {
+  border-color: #10b981;
+}
+
+.grupo_campo .mensaje_error,
+.grupo_checkbox .mensaje_error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.grupo_checkbox.invalido .checkmark {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+.alerta_formulario_general {
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  color: #991b1b;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.alerta_formulario_general.exito {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #065f46;
 }
 
 select.campo_entrada option[value=""][disabled] {
@@ -1408,8 +1484,10 @@ select.campo_entrada option {
 .enlaces_formulario {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 12px;
   margin-top: 20px;
+  text-align: center;
 }
 
 .texto_pregunta {
@@ -1424,6 +1502,7 @@ select.campo_entrada option {
   color: #666;
   text-decoration: none;
   font-size: 14px;
+  cursor: pointer;
   transition: color 0.3s;
 }
 
@@ -1436,12 +1515,13 @@ select.campo_entrada option {
   transition: color 0.3s;
 }
 
-.texto_dorado:hover,
 .enlace_olvido_contrasena:hover,
 .enlace_registro:hover {
-  color: #4a90e2;
+  color: #333;
 }
 
+.texto_dorado:hover,
+.enlace_registro:hover .texto_dorado,
 .enlace_registro_dorado:hover {
   color: #B8962E;
 }
@@ -4394,11 +4474,6 @@ select.campo_entrada option {
 /* ──────────────────────────────────────────────────────
    5. ESTILOS DE RECUPERACIÓN DE CONTRASEÑA (INTEGRADO EN LOGIN)
    ────────────────────────────────────────────────────── */
-
-.boton_olvido {
-  width: 100%;
-  margin-top: 12px;
-}
 
 .seccion_recuperacion,
 .overlay_carga_recup {

@@ -9,6 +9,71 @@
 const RETRASO_ANIMACION   = 1500;
 const TIEMPO_NOTIFICACION = 3000;
 
+const IMAGEN_PLACEHOLDER_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">' +
+      '<rect width="400" height="260" fill="#1A1A1A"/>' +
+      '<path d="M90 190V115L200 45L310 115V190H235V140H165V190H90Z" fill="#C5A365" fill-opacity="0.85"/>' +
+      '<text x="200" y="228" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">REVER INMOBILIARIA</text>' +
+    '</svg>'
+  );
+
+const COORDENADAS_CIUDADES = {
+  bogota: [4.653332, -74.083652],
+  medellin: [6.244203, -75.581212],
+  cali: [3.451647, -76.531985],
+  barranquilla: [10.96854, -74.78132],
+  cartagena: [10.391049, -75.479426],
+  bucaramanga: [7.119349, -73.122742],
+  pereira: [4.808717, -75.690601],
+  manizales: [5.06889, -75.51738],
+  armenia: [4.533889, -75.681111],
+  'santa marta': [11.24079, -74.19904],
+  villavicencio: [4.142, -73.62664],
+  cucuta: [7.89391, -72.50782],
+  ibague: [4.43889, -75.23222],
+};
+
+const COORDENADAS_LOCALIDADES = {
+  usaquen: [4.7042, -74.0315],
+  chapinero: [4.6458, -74.0631],
+  'santa fe': [4.6097, -74.0702],
+  san_cristobal: [4.5686, -74.0884],
+  'san cristobal': [4.5686, -74.0884],
+  usme: [4.4806, -74.1268],
+  tunjuelito: [4.5736, -74.1322],
+  bosa: [4.6156, -74.1872],
+  kennedy: [4.6295, -74.1489],
+  fontibon: [4.6776, -74.1426],
+  engativa: [4.7073, -74.1131],
+  suba: [4.741, -74.084],
+  'barrios unidos': [4.6685, -74.0751],
+  teusaquillo: [4.6406, -74.0772],
+  'los martires': [4.6073, -74.0885],
+  'antonio narino': [4.5881, -74.1014],
+  'puente aranda': [4.6164, -74.1149],
+  'la candelaria': [4.5964, -74.0729],
+  'rafael uribe uribe': [4.5665, -74.1128],
+  'ciudad bolivar': [4.5579, -74.1541],
+  poblado: [6.2088, -75.5662],
+  'el poblado': [6.2088, -75.5662],
+  laureles: [6.245, -75.5957],
+  envigado: [6.1759, -75.5917],
+  belen: [6.2314, -75.6033],
+  sabaneta: [6.1515, -75.6166],
+  robledo: [6.2775, -75.5947],
+  ciudad_jardin: [3.3627, -76.5333],
+  'ciudad jardin': [3.3627, -76.5333],
+  pance: [3.3323, -76.5382],
+  granada: [3.4573, -76.5364],
+  'el penon': [3.4494, -76.5446],
+  'alto prado': [10.9977, -74.8058],
+  riomar: [11.0124, -74.8229],
+  bocagrande: [10.4055, -75.5535],
+  castillogrande: [10.3982, -75.5529],
+};
+
 /* ── Estado global de la aplicación ── */
 const estado = {
   sesion_activa: false,
@@ -18,6 +83,7 @@ const estado = {
   modo_navegacion: 'todos',
   sidebar_abierto: true,
   menu_usuario_abierto: false,
+  filtrar_por_area_mapa: false,
   catalogo_localidades: [],
   filtros: {
     tipos:    new Set(),
@@ -41,6 +107,44 @@ const estado = {
 /* ── Base de datos de propiedades ── */
 const API_URL = window.location.port === '5500' ? 'https://localhost:7015/api' : '/api'; // Ajusta al puerto de tu Web API
 
+function resolver_coordenadas_propiedad(item) {
+  const lat = Number.parseFloat(item.latitud);
+  const lng = Number.parseFloat(item.longitud);
+
+  if (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    (Math.abs(lat) > 0.0001 || Math.abs(lng) > 0.0001) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  ) {
+    return { latitud: lat, longitud: lng, exacta: true };
+  }
+
+  const clave_localidad = normalizar_texto(item.localidad);
+  const clave_ciudad = normalizar_texto(item.ciudad);
+
+  let base = null;
+  if (clave_localidad && COORDENADAS_LOCALIDADES[clave_localidad]) {
+    base = COORDENADAS_LOCALIDADES[clave_localidad];
+  } else if (clave_ciudad) {
+    const clave_encontrada = Object.keys(COORDENADAS_CIUDADES).find(c => clave_ciudad.includes(c));
+    if (clave_encontrada) base = COORDENADAS_CIUDADES[clave_encontrada];
+  }
+  if (!base) base = COORDENADAS_CIUDADES.bogota;
+
+  // Desplazamiento determinístico en espiral áurea para inmuebles históricos sin pin GPS
+  const id = Number(item.idInmueble) || 1;
+  const angulo = id * 2.39996323;
+  const radio = 0.0018 + ((id % 9) * 0.00065);
+
+  return {
+    latitud: Number((base[0] + Math.sin(angulo) * radio).toFixed(6)),
+    longitud: Number((base[1] + Math.cos(angulo) * radio).toFixed(6)),
+    exacta: false,
+  };
+}
+
 async function cargar_propiedades() {
   mostrar_esqueleto_propiedades(); 
 
@@ -52,12 +156,17 @@ async function cargar_propiedades() {
 
     estado.propiedades = datos.map(item => {
       const caracts = item.caracteristicas || [];
+      const coords = resolver_coordenadas_propiedad(item);
       return {
         id: item.idInmueble,
         titulo: item.titulo,
         precio_etiqueta: `$${item.precio ? item.precio.toLocaleString('es-CO') : 0}`,
         precio: item.precio,
         ubicacion: item.ubicacion,
+        direccion: item.direccion || '',
+        latitud: coords.latitud,
+        longitud: coords.longitud,
+        coordenada_exacta: coords.exacta,
         hab: item.habitaciones,
         banos: item.banos,
         pisos: item.pisos,
@@ -73,10 +182,11 @@ async function cargar_propiedades() {
       };
     });
 
-    renderizar_propiedades();
+    renderizar_propiedades({ ajustar_mapa: true });
   } catch (error) {
     console.error(error);
     mostrar_notificacion('No se pudieron cargar las propiedades', 'error');
+    actualizar_resumen_area_mapa();
   }
 }
 
@@ -283,6 +393,34 @@ function obtener_elemento(id) {
   return document.getElementById(id);
 }
 
+function escapar_html(valor) {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatear_precio_corto_mapa(valor) {
+  const numero = Number(valor) || 0;
+  if (numero >= 1000000000) {
+    const miles = numero / 1000000000;
+    return `$${Number.isInteger(miles) ? miles : miles.toFixed(1).replace('.', ',')}MM`;
+  }
+  if (numero >= 1000000) {
+    const millones = numero / 1000000;
+    const texto = millones >= 10 || Number.isInteger(millones)
+      ? Math.round(millones)
+      : millones.toFixed(1).replace('.', ',');
+    return `$${texto}M`;
+  }
+  if (numero >= 1000) {
+    return `$${Math.round(numero / 1000)}K`;
+  }
+  return `$${numero.toLocaleString('es-CO')}`;
+}
+
 function formatear_precio(valor) {
   if (valor >= 100) return '$1.000M+';
   const precio = Math.round(100 + valor * 9);
@@ -395,7 +533,11 @@ function mostrar_favoritos() {
 }
 
 function mostrar_mapa() {
-  mostrar_notificacion('Mapa de propiedades (función en construcción)', 'info');
+  const panel_mapa = obtener_elemento('panel_mapa_principal') || document.querySelector('.panel_mapa');
+  if (panel_mapa && window.innerWidth <= 1024) {
+    panel_mapa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  ajustar_vista_mapa_propiedades();
 }
 
 function alternar_menu_usuario() {
@@ -586,7 +728,8 @@ function actualizar_estado_botones_filtros() {
     estado.filtros.localidad !== null ||
     estado.filtros.estacionamientos ||
     estado.filtros.mascotas ||
-    estado.filtros.caracteristicas.size > 0;
+    estado.filtros.caracteristicas.size > 0 ||
+    estado.filtrar_por_area_mapa;
 
   boton_limpiar.classList.toggle('oculto', !hay_filtros_activos);
 }
@@ -708,15 +851,18 @@ function limpiar_filtros() {
   document.querySelectorAll('.checkbox_caracteristica').forEach(cb => cb.checked = false);
   document.querySelectorAll('.pastilla').forEach(p => p.classList.remove('activa'));
 
+  estado.filtrar_por_area_mapa = false;
+  actualizar_boton_filtro_area_mapa();
+
   actualizar_estado_botones_filtros();
-  renderizar_propiedades();
+  renderizar_propiedades({ ajustar_mapa: true });
 }
 
 /* ════════════════════════════════════════════════════════════
    RENDERIZADO DE PROPIEDADES
 ════════════════════════════════════════════════════════════ */
 
-function obtener_propiedades_filtradas() {
+function obtener_propiedades_filtradas_base() {
   return estado.propiedades.filter(prop => {
     /* Filtro de modo */
     if (estado.modo_navegacion !== 'todos' && prop.modo !== estado.modo_navegacion) return false;
@@ -775,6 +921,20 @@ function obtener_propiedades_filtradas() {
   });
 }
 
+function obtener_propiedades_filtradas() {
+  const base = obtener_propiedades_filtradas_base();
+  if (!estado.filtrar_por_area_mapa || !mapa_leaflet) {
+    return base;
+  }
+
+  const limites = mapa_leaflet.getBounds();
+  return base.filter(prop =>
+    Number.isFinite(prop.latitud) &&
+    Number.isFinite(prop.longitud) &&
+    limites.contains([prop.latitud, prop.longitud])
+  );
+}
+
 function crear_html_tarjeta(prop) {
   const especificaciones = [];
   if (prop.hab > 0)          especificaciones.push(`${prop.hab} hab`);
@@ -792,24 +952,29 @@ function crear_html_tarjeta(prop) {
     ? '<span class="icono_pet" title="Mascotas permitidas">🐾</span>'
     : '';
 
+  const titulo_seguro = escapar_html(prop.titulo);
+  const ubicacion_segura = escapar_html(prop.ubicacion || `${prop.ciudad ?? ''} ${prop.localidad ?? ''}`);
+  const modo_etiqueta = prop.modo ? prop.modo.charAt(0).toUpperCase() + prop.modo.slice(1) : '';
+
   return `
-    <article class="tarjeta_propiedad" tabindex="0" aria-label="${prop.titulo}" onclick="navegar_a_detalle(${prop.id})">
+    <article class="tarjeta_propiedad" tabindex="0" aria-label="${titulo_seguro}" onclick="navegar_a_detalle(${prop.id})">
       <div class="contenedor_imagen_propiedad">
         <img
-          src="${prop.imagen || '../assets/placeholder.jpg'}"
-          alt="${prop.titulo}"
+          src="${escapar_html(prop.imagen || IMAGEN_PLACEHOLDER_SVG)}"
+          onerror="this.onerror=null;this.src=IMAGEN_PLACEHOLDER_SVG"
+          alt="${titulo_seguro}"
           class="imagen_propiedad"
           loading="lazy"
         />
         <div class="degradado_imagen_propiedad" aria-hidden="true"></div>
-        ${prop.badge ? `<span class="badge_propiedad">${prop.badge}</span>` : ''}
-        <span class="badge_modo ${prop.modo}" aria-label="Modo: ${prop.modo}">
-          ${prop.modo ? prop.modo.charAt(0).toUpperCase() + prop.modo.slice(1) : ''}
+        ${prop.badge ? `<span class="badge_propiedad">${escapar_html(prop.badge)}</span>` : ''}
+        <span class="badge_modo ${escapar_html(prop.modo)}" aria-label="Modo: ${escapar_html(prop.modo)}">
+          ${escapar_html(modo_etiqueta)}
         </span>
-        <p class="precio_propiedad">${prop.precio_etiqueta}</p>
+        <p class="precio_propiedad">${escapar_html(prop.precio_etiqueta)}</p>
         <button
           class="boton_favorito"
-          aria-label="Agregar a favoritos: ${prop.titulo}"
+          aria-label="Agregar a favoritos: ${titulo_seguro}"
           onclick="event.stopPropagation(); alternar_favorito(this, ${prop.id})"
         >
           <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -818,13 +983,13 @@ function crear_html_tarjeta(prop) {
         </button>
       </div>
       <div class="cuerpo_tarjeta">
-        <h3 class="nombre_propiedad">${prop.titulo}</h3>
+        <h3 class="nombre_propiedad">${titulo_seguro}</h3>
         <p class="ubicacion_propiedad">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
             <circle cx="12" cy="10" r="3"/>
           </svg>
-          ${prop.ubicacion || `${prop.ciudad ?? ''} ${prop.localidad ?? ''}`}
+          ${ubicacion_segura}
         </p>
         <p class="especificaciones_propiedad" aria-label="Especificaciones: ${especificaciones.join(', ')}">
           ${espec_html} ${icono_mascota}
@@ -849,7 +1014,7 @@ function mostrar_esqueleto_propiedades(cantidad = 6) {
   contenedor.innerHTML = tarjeta_esqueleto.repeat(cantidad);
 }
 
-function renderizar_propiedades() {
+function renderizar_grilla_propiedades() {
   const contenedor = obtener_elemento('grilla_propiedades');
   const contador   = obtener_elemento('contador_resultados');
   if (!contenedor) return;
@@ -857,10 +1022,12 @@ function renderizar_propiedades() {
   const filtradas = obtener_propiedades_filtradas();
 
   if (contador) {
-    const texto = filtradas.length === 1
+    const texto_base = filtradas.length === 1
       ? '1 propiedad encontrada'
       : `${filtradas.length} propiedades encontradas`;
-    contador.textContent = texto;
+    contador.textContent = estado.filtrar_por_area_mapa
+      ? `${texto_base} en el área del mapa`
+      : texto_base;
   }
 
   if (filtradas.length === 0) {
@@ -868,7 +1035,7 @@ function renderizar_propiedades() {
       <div class="estado_vacio" style="grid-column:1/-1" role="status" aria-live="polite">
         <p class="icono_vacio" aria-hidden="true">🏘️</p>
         <p class="titulo_vacio">Sin resultados</p>
-        <p class="descripcion_vacio">No encontramos propiedades con los filtros actuales.</p>
+        <p class="descripcion_vacio">${estado.filtrar_por_area_mapa ? 'No hay propiedades en esta zona del mapa. Aleja el zoom o limpia los filtros.' : 'No encontramos propiedades con los filtros actuales.'}</p>
         <button class="boton_limpiar_grande" onclick="limpiar_filtros()">
           Limpiar filtros
         </button>
@@ -878,6 +1045,12 @@ function renderizar_propiedades() {
   }
 
   contenedor.innerHTML = filtradas.map(crear_html_tarjeta).join('');
+}
+
+function renderizar_propiedades(opciones = {}) {
+  const ajustar_mapa = opciones.ajustar_mapa !== undefined ? opciones.ajustar_mapa : true;
+  renderizar_grilla_propiedades();
+  actualizar_marcadores_mapa({ ajustar_vista: ajustar_mapa });
 }
 
 function alternar_favorito(boton, id_propiedad) {
@@ -1030,6 +1203,8 @@ function restaurar_filtros() {
 document.addEventListener('DOMContentLoaded', inicializar_app);
 
 let mapa_leaflet = null;
+let capa_marcadores_mapa = null;
+let _ajustando_vista_mapa = false;
 
 /**
  * El mapa va en position: fixed (siempre del alto de la pantalla). Esta función
@@ -1059,13 +1234,354 @@ function programar_posicion_mapa() {
   });
 }
 
+function obtener_radio_cluster_px(zoom) {
+  if (zoom <= 11) return 75;
+  if (zoom <= 14) return 62;
+  if (zoom <= 16) return 46;
+  return 0;
+}
+
+function agrupar_propiedades_mapa(propiedades, zoom) {
+  if (!mapa_leaflet || propiedades.length === 0) return [];
+
+  const ordenadas = [...propiedades].sort((a, b) => a.id - b.id);
+  const puntos = ordenadas.map(prop => ({
+    prop,
+    pixel: mapa_leaflet.project([prop.latitud, prop.longitud], zoom),
+  }));
+
+  const radio_px = obtener_radio_cluster_px(zoom);
+
+  // Cuando el zoom es alto (>= 17), separar todos los inmuebles individualmente.
+  // Si dos inmuebles comparten exactamente el mismo edificio/coordenada, distribuirlos en círculo.
+  if (radio_px === 0) {
+    const grupos_coincidentes = [];
+    const visitados = new Set();
+
+    for (let i = 0; i < puntos.length; i++) {
+      if (visitados.has(i)) continue;
+      visitados.add(i);
+      const grupo = [puntos[i]];
+
+      for (let j = i + 1; j < puntos.length; j++) {
+        if (visitados.has(j)) continue;
+        if (puntos[i].pixel.distanceTo(puntos[j].pixel) <= 14) {
+          visitados.add(j);
+          grupo.push(puntos[j]);
+        }
+      }
+      grupos_coincidentes.push(grupo);
+    }
+
+    const marcadores = [];
+    grupos_coincidentes.forEach(grupo => {
+      if (grupo.length === 1) {
+        const { prop } = grupo[0];
+        marcadores.push({
+          es_cluster: false,
+          latlng: [prop.latitud, prop.longitud],
+          propiedades: [prop],
+        });
+        return;
+      }
+
+      const cx = grupo.reduce((acc, item) => acc + item.pixel.x, 0) / grupo.length;
+      const cy = grupo.reduce((acc, item) => acc + item.pixel.y, 0) / grupo.length;
+      const radio_espiral = 24;
+
+      grupo.forEach((item, idx) => {
+        const angulo = (2 * Math.PI * idx) / grupo.length;
+        const punto_desplazado = L.point(
+          cx + Math.cos(angulo) * radio_espiral,
+          cy + Math.sin(angulo) * radio_espiral
+        );
+        const latlng_sep = mapa_leaflet.unproject(punto_desplazado, zoom);
+        marcadores.push({
+          es_cluster: false,
+          latlng: [latlng_sep.lat, latlng_sep.lng],
+          propiedades: [item.prop],
+        });
+      });
+    });
+
+    return marcadores;
+  }
+
+  // Agrupación greedy por distancia en píxeles respecto al centroide actual del cluster
+  const clusters = [];
+  const visitados = new Set();
+
+  for (let i = 0; i < puntos.length; i++) {
+    if (visitados.has(i)) continue;
+    visitados.add(i);
+
+    const grupo = [puntos[i].prop];
+    let suma_x = puntos[i].pixel.x;
+    let suma_y = puntos[i].pixel.y;
+
+    for (let j = i + 1; j < puntos.length; j++) {
+      if (visitados.has(j)) continue;
+      const centro_actual = L.point(suma_x / grupo.length, suma_y / grupo.length);
+      if (centro_actual.distanceTo(puntos[j].pixel) <= radio_px) {
+        visitados.add(j);
+        grupo.push(puntos[j].prop);
+        suma_x += puntos[j].pixel.x;
+        suma_y += puntos[j].pixel.y;
+      }
+    }
+
+    if (grupo.length === 1) {
+      clusters.push({
+        es_cluster: false,
+        latlng: [grupo[0].latitud, grupo[0].longitud],
+        propiedades: grupo,
+      });
+    } else {
+      const lat_prom = grupo.reduce((acc, p) => acc + p.latitud, 0) / grupo.length;
+      const lng_prom = grupo.reduce((acc, p) => acc + p.longitud, 0) / grupo.length;
+      clusters.push({
+        es_cluster: true,
+        latlng: [lat_prom, lng_prom],
+        propiedades: grupo,
+      });
+    }
+  }
+
+  return clusters;
+}
+
+function crear_html_popup_propiedad(prop) {
+  const titulo_seguro = escapar_html(prop.titulo || 'Inmueble disponible');
+  const ubicacion_base = prop.direccion ? `${prop.direccion} · ${prop.ubicacion || ''}` : (prop.ubicacion || `${prop.ciudad ?? ''} ${prop.localidad ?? ''}`);
+  const ubicacion_segura = escapar_html(ubicacion_base);
+  const modo_etiqueta = prop.modo === 'compra' ? 'Compra' : 'Arriendo';
+
+  const specs = [];
+  if (prop.hab > 0) specs.push(`${prop.hab} hab`);
+  if (prop.banos > 0) specs.push(`${prop.banos} baños`);
+  if (prop.area > 0) specs.push(`${prop.area} m²`);
+  const specs_texto = specs.length > 0 ? specs.join(' · ') : (prop.tipo || 'Inmueble verificado');
+
+  return `
+    <div class="popup_propiedad_mapa">
+      <div class="popup_propiedad__imagen_wrap">
+        <img
+          src="${escapar_html(prop.imagen || IMAGEN_PLACEHOLDER_SVG)}"
+          onerror="this.onerror=null;this.src=IMAGEN_PLACEHOLDER_SVG"
+          alt="${titulo_seguro}"
+          class="popup_propiedad__imagen"
+        />
+        <div class="popup_propiedad__degradado" aria-hidden="true"></div>
+        <span class="popup_propiedad__modo ${escapar_html(prop.modo)}">${escapar_html(modo_etiqueta)}</span>
+        <p class="popup_propiedad__precio">${escapar_html(prop.precio_etiqueta)}</p>
+      </div>
+      <div class="popup_propiedad__cuerpo">
+        <h4 class="popup_propiedad__titulo">${titulo_seguro}</h4>
+        <p class="popup_propiedad__ubicacion">${ubicacion_segura}</p>
+        <p class="popup_propiedad__specs">${escapar_html(specs_texto)}</p>
+        <div class="popup_propiedad__apartado_accion">
+          <button type="button" class="popup_propiedad__boton_detalle" onclick="navegar_a_detalle(${prop.id})">
+            <span>Ver detalles del inmueble</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function crear_marcador_cluster_leaflet(grupo) {
+  const cantidad = grupo.propiedades.length;
+  const clase_tamano = cantidad >= 25
+    ? 'marcador_cluster--grande'
+    : cantidad >= 10
+      ? 'marcador_cluster--mediano'
+      : 'marcador_cluster--pequeno';
+  const tamano_px = cantidad >= 25 ? 62 : cantidad >= 10 ? 52 : 44;
+
+  const icono = L.divIcon({
+    className: 'icono_leaflet_rever',
+    html: `<div class="marcador_cluster ${clase_tamano}" aria-label="${cantidad} inmuebles agrupados">+${cantidad}</div>`,
+    iconSize: [tamano_px, tamano_px],
+    iconAnchor: [tamano_px / 2, tamano_px / 2],
+  });
+
+  const marcador = L.marker(grupo.latlng, { icon: icono, zIndexOffset: 200 + Math.min(cantidad, 200) });
+  marcador.bindTooltip(
+    `${cantidad} inmuebles en esta zona — Haz clic para acercar`,
+    { direction: 'top', offset: [0, -(tamano_px / 2)] }
+  );
+
+  marcador.on('click', () => {
+    if (!mapa_leaflet) return;
+    const zoom_actual = mapa_leaflet.getZoom();
+    const bounds = L.latLngBounds(grupo.propiedades.map(p => [p.latitud, p.longitud]));
+    const distancia = bounds.getSouthWest().distanceTo(bounds.getNorthEast());
+    const zoom_objetivo = mapa_leaflet.getBoundsZoom(bounds, false, L.point(55, 55));
+
+    if (distancia < 35 || zoom_objetivo <= zoom_actual) {
+      mapa_leaflet.flyTo(bounds.getCenter(), Math.min(zoom_actual + 2, 18), { duration: 0.45 });
+    } else {
+      mapa_leaflet.flyToBounds(bounds, {
+        padding: [55, 55],
+        maxZoom: Math.min(Math.max(zoom_actual + 2, 15), 17),
+        duration: 0.45,
+      });
+    }
+  });
+
+  return marcador;
+}
+
+function crear_marcador_propiedad_leaflet(grupo) {
+  const prop = grupo.propiedades[0];
+  const precio_corto = escapar_html(formatear_precio_corto_mapa(prop.precio));
+  const clase_modo = prop.modo === 'arriendo' ? 'marcador_propiedad_pin--arriendo' : '';
+
+  const icono = L.divIcon({
+    className: 'icono_leaflet_rever',
+    html: `
+      <div class="marcador_propiedad_pin ${clase_modo}" title="${escapar_html(prop.titulo)}">
+        <span class="marcador_propiedad_pin__punto" aria-hidden="true"></span>
+        <span>${precio_corto}</span>
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+
+  const marcador = L.marker(grupo.latlng, { icon: icono, zIndexOffset: 100 });
+
+  marcador.bindPopup(crear_html_popup_propiedad(prop), {
+    className: 'popup_leaflet_rever',
+    maxWidth: 264,
+    minWidth: 248,
+    offset: [0, -30],
+    autoPanPadding: [24, 24],
+    closeButton: true,
+  });
+
+  marcador.on('popupopen', () => {
+    const el = marcador.getElement()?.querySelector('.marcador_propiedad_pin');
+    if (el) el.classList.add('marcador_propiedad_pin--activo');
+  });
+
+  marcador.on('popupclose', () => {
+    const el = marcador.getElement()?.querySelector('.marcador_propiedad_pin');
+    if (el) el.classList.remove('marcador_propiedad_pin--activo');
+  });
+
+  return marcador;
+}
+
+function actualizar_resumen_area_mapa() {
+  const descripcion = obtener_elemento('descripcion_tarjeta_mapa');
+  const badge = obtener_elemento('badge_en_vista_mapa');
+  if (!descripcion && !badge) return;
+
+  const base = obtener_propiedades_filtradas_base();
+  if (!mapa_leaflet) {
+    if (badge) badge.textContent = `${base.length} total`;
+    if (descripcion) descripcion.textContent = 'Inicializando mapa interactivo...';
+    return;
+  }
+
+  const limites = mapa_leaflet.getBounds();
+  const en_vista = base.filter(p => limites.contains([p.latitud, p.longitud])).length;
+
+  if (badge) {
+    badge.textContent = `${en_vista} en vista`;
+  }
+
+  if (descripcion) {
+    if (base.length === 0) {
+      descripcion.textContent = 'No hay inmuebles aprobados que coincidan con los filtros.';
+    } else if (en_vista === 0) {
+      descripcion.textContent = `0 inmuebles visibles en esta zona (${base.length} en el listado). Usa "Ver todas".`;
+    } else {
+      const singular_plural = en_vista === 1 ? '1 inmueble disponible' : `${en_vista} inmuebles disponibles`;
+      descripcion.textContent = `${singular_plural} en esta área. Acerca o pulsa un grupo (+N) para explorar.`;
+    }
+  }
+}
+
+function actualizar_boton_filtro_area_mapa() {
+  const boton = obtener_elemento('boton_filtrar_area_mapa');
+  if (!boton) return;
+
+  boton.setAttribute('aria-pressed', estado.filtrar_por_area_mapa ? 'true' : 'false');
+  boton.classList.toggle('activo', estado.filtrar_por_area_mapa);
+  boton.textContent = estado.filtrar_por_area_mapa
+    ? 'Mostrando solo esta área ✓'
+    : 'Filtrar lista en esta área';
+}
+
+function alternar_filtro_area_mapa() {
+  estado.filtrar_por_area_mapa = !estado.filtrar_por_area_mapa;
+  actualizar_boton_filtro_area_mapa();
+  actualizar_estado_botones_filtros();
+  renderizar_grilla_propiedades();
+  actualizar_resumen_area_mapa();
+}
+
+function ajustar_vista_mapa_propiedades() {
+  if (!mapa_leaflet) return;
+  const propiedades = obtener_propiedades_filtradas_base();
+  if (propiedades.length === 0) {
+    mapa_leaflet.setView([4.653332, -74.083652], 12);
+    return;
+  }
+
+  const bounds = L.latLngBounds(propiedades.map(p => [p.latitud, p.longitud]));
+  _ajustando_vista_mapa = true;
+  if (propiedades.length === 1 || bounds.getSouthWest().distanceTo(bounds.getNorthEast()) < 50) {
+    mapa_leaflet.setView(bounds.getCenter(), 15, { animate: true });
+  } else {
+    mapa_leaflet.fitBounds(bounds, { padding: [48, 48], maxZoom: 15, animate: true });
+  }
+  setTimeout(() => { _ajustando_vista_mapa = false; }, 150);
+}
+
+function alternar_ayuda_mapa() {
+  const burbuja = obtener_elemento('burbuja_ayuda_mapa');
+  const boton = obtener_elemento('boton_ayuda_mapa');
+  if (!burbuja || !boton) return;
+
+  const oculta = burbuja.classList.toggle('oculto');
+  boton.setAttribute('aria-expanded', !oculta ? 'true' : 'false');
+}
+
+function actualizar_marcadores_mapa(opciones = {}) {
+  if (!mapa_leaflet || !capa_marcadores_mapa) return;
+
+  const propiedades = obtener_propiedades_filtradas_base();
+  const ajustar_vista = Boolean(opciones.ajustar_vista) && !estado.filtrar_por_area_mapa;
+
+  if (ajustar_vista && propiedades.length > 0 && !_ajustando_vista_mapa) {
+    ajustar_vista_mapa_propiedades();
+  }
+
+  capa_marcadores_mapa.clearLayers();
+  const zoom = mapa_leaflet.getZoom();
+  const grupos = agrupar_propiedades_mapa(propiedades, zoom);
+
+  grupos.forEach(grupo => {
+    const marcador = grupo.es_cluster
+      ? crear_marcador_cluster_leaflet(grupo)
+      : crear_marcador_propiedad_leaflet(grupo);
+    capa_marcadores_mapa.addLayer(marcador);
+  });
+
+  actualizar_resumen_area_mapa();
+}
+
 function initMap() {
   const contenedor = document.getElementById('map');
   if (!contenedor || typeof L === 'undefined') return;
 
   // Coordenadas iniciales (Bogotá)
-  const latitud = 4.60971;
-  const longitud = -74.08175;
+  const latitud = 4.653332;
+  const longitud = -74.083652;
 
   posicionar_mapa_fijo();
   window.addEventListener('scroll', programar_posicion_mapa, { passive: true });
@@ -1076,7 +1592,7 @@ function initMap() {
   }
 
   // 1. Crear el mapa
-  mapa_leaflet = L.map('map').setView([latitud, longitud], 13);
+  mapa_leaflet = L.map('map').setView([latitud, longitud], 12);
 
   // 2. Cargar las imágenes del mapa desde Esri World Street Map (sin API key ni bloqueo)
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -1084,9 +1600,19 @@ function initMap() {
     attribution: 'Tiles © Esri'
   }).addTo(mapa_leaflet);
 
-  // 3. Marcador de prueba
-  const marker = L.marker([latitud, longitud]).addTo(mapa_leaflet);
-  marker.bindPopup('<b>Inmueble de prueba</b><br>Disponible ahora.');
+  // 3. Capa dinámica de marcadores y clusters
+  capa_marcadores_mapa = L.layerGroup().addTo(mapa_leaflet);
+
+  mapa_leaflet.on('zoomend', () => {
+    actualizar_marcadores_mapa({ ajustar_vista: false });
+  });
+
+  mapa_leaflet.on('moveend', () => {
+    actualizar_resumen_area_mapa();
+    if (estado.filtrar_por_area_mapa) {
+      renderizar_grilla_propiedades();
+    }
+  });
 
   // 4. Recalcular el tamaño cuando cambie el contenedor
   //    (abrir/cerrar filtros, redimensionar ventana, etc.)
@@ -1095,7 +1621,10 @@ function initMap() {
   } else {
     window.addEventListener('resize', () => mapa_leaflet.invalidateSize());
   }
-  setTimeout(() => mapa_leaflet.invalidateSize(), 300);
+  setTimeout(() => {
+    mapa_leaflet.invalidateSize();
+    actualizar_marcadores_mapa({ ajustar_vista: estado.propiedades.length > 0 });
+  }, 250);
 }
 
 // Ejecutar cuando se cargue la página

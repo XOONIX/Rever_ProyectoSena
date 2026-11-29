@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using System;
@@ -63,7 +64,7 @@ namespace rever.Controllers
             try
             {
                 var idUsuarioToken = User.ObtenerIdUsuario();
-                var esadministrador = User.IsInRole("administrador");
+                var esadministrador = User.EsAdministrador() || User.IsInRole("administrador");
 
                 if (id <= 0)
                 {
@@ -230,8 +231,6 @@ namespace rever.Controllers
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
 
-                var esAdmin = User.IsInRole("administrador") || User.IsInRole("Admin");
-
                 // 2. Comparar si es dueño del usuario o administrador
                 if (!User.EsDueñoOAdmin(id))
                 {
@@ -248,6 +247,10 @@ namespace rever.Controllers
                 var response = await _Usuariorrepository.DeleteUsuario(exist);
 
                 return StatusCode(200, response);
+            }
+            catch (DbUpdateException)
+            {
+                return StatusCode(409, "409: No se puede eliminar el usuario porque tiene inmuebles o contactos asociados.");
             }
             catch (Exception)
             {

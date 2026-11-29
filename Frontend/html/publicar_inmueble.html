@@ -9,8 +9,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../css/styles.css" />
   <link rel="stylesheet" href="../css/publicar_inmueble.css" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin="anonymous"
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin="anonymous"
+  ></script>
 </head>
 <body>
+
+  <div id="contenedor_notificaciones" class="contenedor_notificaciones" aria-live="polite"></div>
 
   <!-- ══════════════════════════════════════════
        BARRA DE NAVEGACIÓN
@@ -31,14 +44,20 @@
         <span>Publicar Inmueble</span>
       </div>
 
-      <!-- Usuario -->
+      <!-- Acciones y usuario -->
       <div class="barra_navegacion__usuario" aria-label="Cuenta de usuario">
-        <div class="barra_navegacion__avatar" aria-hidden="true">JC</div>
-        <span class="barra_navegacion__nombre_usuario">Juan C.</span>
+        <a href="index.html" class="barra_navegacion__enlace">Inicio</a>
+        <a href="panel_administrador.html" id="enlace_panel_admin" class="barra_navegacion__enlace oculto">Panel Admin</a>
+        <a href="perfil.html" class="barra_navegacion__perfil" title="Mi perfil">
+          <div id="nav_avatar_usuario" class="barra_navegacion__avatar" aria-hidden="true">--</div>
+          <span id="nav_nombre_usuario" class="barra_navegacion__nombre_usuario">Cargando...</span>
+        </a>
+        <button type="button" id="boton_cerrar_sesion_publicar" class="barra_navegacion__salir" aria-label="Cerrar sesión" title="Cerrar sesión">
+          <img src="../assets/iconos/salir.svg" alt="" />
+        </button>
       </div>
     </div>
   </nav>
-
 
   <!-- ══════════════════════════════════════════
        PANTALLA — PUBLICAR INMUEBLE
@@ -58,17 +77,12 @@
         </div>
         <div>
           <h1 class="pantalla_encabezado__titulo">Publicar Inmueble</h1>
-          <p class="pantalla_encabezado__subtitulo">Completa la información para listar tu propiedad</p>
+          <p class="pantalla_encabezado__subtitulo">Completa la información para enviar tu propiedad a revisión</p>
         </div>
       </div>
     </header>
 
-    <!-- Formulario principal (el envío lo maneja mainpublicar_inmueble.js con addEventListener) -->
-    <form
-      id="formulario_publicacion"
-      class="formulario_principal"
-      novalidate
-    >
+    <form id="formulario_publicacion" class="formulario_principal" novalidate>
 
       <!-- ── Sección 01: Información Básica ── -->
       <section class="seccion_formulario" aria-labelledby="titulo_info_basica">
@@ -81,7 +95,7 @@
         <div class="seccion_formulario__cuerpo">
           <div class="cuadricula_formulario cuadricula_formulario--dos_columnas">
 
-            <!-- Nombre del inmueble (ancho completo) -->
+            <!-- Nombre del inmueble -->
             <div class="campo_formulario campo_formulario--completo">
               <label class="campo_formulario__etiqueta" for="nombre_inmueble">
                 Nombre del inmueble <span class="campo_formulario__requerido" aria-label="requerido">*</span>
@@ -94,11 +108,14 @@
                   name="nombre_inmueble"
                   class="campo_formulario__input campo_formulario__input--con_icono"
                   placeholder="Ej. Apartamento Moderno en Chapinero"
+                  maxlength="150"
+                  aria-describedby="error_nombre_inmueble"
                   required
                   aria-required="true"
                 />
               </div>
-              <p class="campo_formulario__ayuda">Un nombre descriptivo ayuda a que tu inmueble sea más visible</p>
+              <p class="campo_formulario__ayuda">Máximo 150 caracteres. Un título claro mejora la visibilidad de tu publicación.</p>
+              <p id="error_nombre_inmueble" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
             <!-- Tipo de inmueble -->
@@ -107,11 +124,12 @@
                 Tipo de inmueble <span class="campo_formulario__requerido" aria-label="requerido">*</span>
               </label>
               <div class="campo_formulario__control campo_formulario__control--select">
-                <select id="tipo_inmueble" name="tipo_inmueble" class="campo_formulario__select" required aria-required="true">
+                <select id="tipo_inmueble" name="tipo_inmueble" class="campo_formulario__select" aria-describedby="error_tipo_inmueble" required aria-required="true">
                   <option value="" disabled selected>Selecciona un tipo</option>
                 </select>
                 <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
               </div>
+              <p id="error_tipo_inmueble" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
             <!-- Tipo de operación -->
@@ -120,30 +138,35 @@
                 Tipo de operación <span class="campo_formulario__requerido" aria-label="requerido">*</span>
               </label>
               <div class="campo_formulario__control campo_formulario__control--select">
-                <select id="tipo_operacion" name="tipo_operacion" class="campo_formulario__select" required aria-required="true">
+                <select id="tipo_operacion" name="tipo_operacion" class="campo_formulario__select" aria-describedby="error_tipo_operacion" required aria-required="true">
                   <option value="" disabled selected>Venta o arriendo</option>
                 </select>
                 <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
               </div>
+              <p id="error_tipo_operacion" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
             <!-- Precio -->
             <div class="campo_formulario">
               <label class="campo_formulario__etiqueta" for="precio">
-                Precio <span class="campo_formulario__requerido" aria-label="requerido">*</span>
+                Precio (COP) <span class="campo_formulario__requerido" aria-label="requerido">*</span>
               </label>
               <div class="campo_formulario__control">
                 <img src="../assets/iconos/dinero.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
                 <input
                   type="text"
+                  inputmode="numeric"
                   id="precio"
                   name="precio"
                   class="campo_formulario__input campo_formulario__input--con_icono"
                   placeholder="Ej. 450.000.000"
+                  aria-describedby="ayuda_precio error_precio"
                   required
                   aria-required="true"
                 />
               </div>
+              <p id="ayuda_precio" class="campo_formulario__ayuda">Ingresa el valor en pesos colombianos (mayor a $0).</p>
+              <p id="error_precio" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
             <!-- Estrato -->
@@ -152,30 +175,31 @@
                 Estrato <span class="campo_formulario__requerido" aria-label="requerido">*</span>
               </label>
               <div class="campo_formulario__control campo_formulario__control--select">
-                <select id="estrato" name="estrato" class="campo_formulario__select" required aria-required="true">
+                <select id="estrato" name="estrato" class="campo_formulario__select" aria-describedby="error_estrato" required aria-required="true">
                   <option value="" disabled selected>Estrato socioeconómico</option>
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                  <option value="5">5</option>
-                  <option value="6">6</option>
+                  <option value="1">Estrato 1</option>
+                  <option value="2">Estrato 2</option>
+                  <option value="3">Estrato 3</option>
+                  <option value="4">Estrato 4</option>
+                  <option value="5">Estrato 5</option>
+                  <option value="6">Estrato 6</option>
                 </select>
                 <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
               </div>
+              <p id="error_estrato" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
-          </div><!-- /cuadricula -->
-        </div><!-- /cuerpo -->
+          </div>
+        </div>
       </section>
 
-      <!-- ── Sección 02: Ubicación ── -->
+      <!-- ── Sección 02: Ubicación y Dirección ── -->
       <section class="seccion_formulario" aria-labelledby="titulo_ubicacion">
         <div class="seccion_formulario__encabezado">
           <span class="seccion_formulario__paso" aria-hidden="true">02</span>
           <div class="seccion_formulario__divisor" aria-hidden="true"></div>
           <img src="../assets/iconos/mapa.svg" alt="" class="seccion_formulario__icono" aria-hidden="true" />
-          <h2 id="titulo_ubicacion" class="seccion_formulario__titulo">Ubicación</h2>
+          <h2 id="titulo_ubicacion" class="seccion_formulario__titulo">Ubicación y Dirección</h2>
         </div>
         <div class="seccion_formulario__cuerpo">
           <div class="cuadricula_formulario cuadricula_formulario--dos_columnas">
@@ -186,29 +210,137 @@
                 Ciudad <span class="campo_formulario__requerido" aria-label="requerido">*</span>
               </label>
               <div class="campo_formulario__control campo_formulario__control--select">
-                <select id="ciudad" name="ciudad" class="campo_formulario__select" required aria-required="true">
+                <select id="ciudad" name="ciudad" class="campo_formulario__select" aria-describedby="error_ciudad" required aria-required="true">
                   <option value="" disabled selected>Selecciona ciudad</option>
                 </select>
                 <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
               </div>
+              <p id="error_ciudad" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
             <!-- Localidad -->
             <div id="contenedor_localidad" class="campo_formulario oculto">
-              <label class="campo_formulario__etiqueta" for="localidad">Localidad</label>
+              <label class="campo_formulario__etiqueta" for="localidad">
+                Localidad / Sector <span class="campo_formulario__requerido" aria-label="requerido">*</span>
+              </label>
               <div class="campo_formulario__control campo_formulario__control--select">
-                <select id="localidad" name="localidad" class="campo_formulario__select">
+                <select id="localidad" name="localidad" class="campo_formulario__select" aria-describedby="error_localidad">
                   <option value="" disabled selected>Selecciona localidad</option>
                 </select>
                 <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
               </div>
+              <p id="error_localidad" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
 
-            <!-- Dirección -->
-            <div class="campo_formulario">
-              <label class="campo_formulario__etiqueta" for="direccion">
-                Dirección <span class="campo_formulario__requerido" aria-label="requerido">*</span>
-              </label>
+          </div>
+
+          <!-- Sistema estructurado de Dirección -->
+          <div class="bloque_direccion">
+            <div class="bloque_direccion__cabecera">
+              <span class="campo_formulario__etiqueta">
+                Dirección del inmueble <span class="campo_formulario__requerido" aria-label="requerido">*</span>
+              </span>
+              <div class="pestanas_modo_direccion" role="tablist" aria-label="Modo de registro de dirección">
+                <button
+                  type="button"
+                  id="btn_modo_asistente"
+                  class="pestana_direccion pestana_direccion--activa"
+                  data-modo-direccion="asistente"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Asistente de dirección
+                </button>
+                <button
+                  type="button"
+                  id="btn_modo_manual"
+                  class="pestana_direccion"
+                  data-modo-direccion="manual"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Escribir manualmente
+                </button>
+              </div>
+            </div>
+
+            <!-- Panel asistente -->
+            <div id="panel_asistente_direccion" class="panel_asistente_direccion">
+              <div class="fila_nomenclatura">
+                <div class="campo_formulario">
+                  <label class="campo_formulario__etiqueta_pequena" for="dir_tipo_via">Tipo de vía</label>
+                  <div class="campo_formulario__control campo_formulario__control--select">
+                    <select id="dir_tipo_via" class="campo_formulario__select">
+                      <option value="Calle">Calle</option>
+                      <option value="Carrera">Carrera</option>
+                      <option value="Avenida">Avenida</option>
+                      <option value="Avenida Calle">Avenida Calle</option>
+                      <option value="Avenida Carrera">Avenida Carrera</option>
+                      <option value="Diagonal">Diagonal</option>
+                      <option value="Transversal">Transversal</option>
+                      <option value="Circular">Circular</option>
+                      <option value="Autopista">Autopista</option>
+                      <option value="Kilómetro">Kilómetro</option>
+                      <option value="Vereda">Vereda</option>
+                      <option value="Manzana">Manzana</option>
+                    </select>
+                    <img src="../assets/iconos/chevron_abajo.svg" alt="" class="campo_formulario__icono_select" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <!-- Campos de nomenclatura urbana -->
+                <div id="grupo_campos_via_urbana" class="grupo_nomenclatura_urbana">
+                  <div class="campo_formulario">
+                    <label class="campo_formulario__etiqueta_pequena" for="dir_via_principal">Vía principal</label>
+                    <input type="text" id="dir_via_principal" class="campo_formulario__input" placeholder="Ej. 7A" maxlength="20" />
+                  </div>
+                  <span class="simbolo_nomenclatura" aria-hidden="true">#</span>
+                  <div class="campo_formulario">
+                    <label class="campo_formulario__etiqueta_pequena" for="dir_numero_cruce">Cruce</label>
+                    <input type="text" id="dir_numero_cruce" class="campo_formulario__input" placeholder="Ej. 42B" maxlength="20" />
+                  </div>
+                  <span class="simbolo_nomenclatura" aria-hidden="true">-</span>
+                  <div class="campo_formulario">
+                    <label class="campo_formulario__etiqueta_pequena" for="dir_placa">Placa</label>
+                    <input type="text" id="dir_placa" class="campo_formulario__input" placeholder="Ej. 55" maxlength="20" />
+                  </div>
+                </div>
+
+                <!-- Campo para vereda / kilómetro / manzana -->
+                <div id="grupo_campo_via_especial" class="campo_formulario oculto">
+                  <label class="campo_formulario__etiqueta_pequena" for="dir_referencia_especial">Referencia / Ubicación</label>
+                  <input type="text" id="dir_referencia_especial" class="campo_formulario__input" placeholder="Ej. El Retiro Km 4 o Manzana B Casa 12" maxlength="100" />
+                </div>
+              </div>
+
+              <!-- Complemento -->
+              <div class="campo_formulario">
+                <label class="campo_formulario__etiqueta_pequena" for="dir_complemento">Complemento / Interior (opcional)</label>
+                <input
+                  type="text"
+                  id="dir_complemento"
+                  class="campo_formulario__input"
+                  placeholder="Ej. Torre 2, Apto 301"
+                  maxlength="80"
+                />
+                <div class="chips_prefijo_complemento" aria-label="Prefijos rápidos de complemento">
+                  <button type="button" class="chip_prefijo" data-prefijo="Apto ">+ Apto</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Casa ">+ Casa</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Torre ">+ Torre</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Interior ">+ Interior</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Conjunto ">+ Conjunto</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Oficina ">+ Oficina</button>
+                  <button type="button" class="chip_prefijo" data-prefijo="Local ">+ Local</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dirección final consolidada -->
+            <div class="vista_previa_direccion">
+              <div class="vista_previa_direccion__encabezado">
+                <label class="campo_formulario__etiqueta_pequena" for="direccion">Dirección final registrada</label>
+                <span id="contador_direccion" class="campo_formulario__contador">0 / 200</span>
+              </div>
               <div class="campo_formulario__control">
                 <img src="../assets/iconos/mapa.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
                 <input
@@ -216,27 +348,81 @@
                   id="direccion"
                   name="direccion"
                   class="campo_formulario__input campo_formulario__input--con_icono"
-                  placeholder="Cra 7 # 42-55, Apto 301"
+                  placeholder="Usa el asistente o escribe la dirección completa (Ej. Carrera 7 # 42-55, Apto 301)"
+                  maxlength="200"
+                  readonly
+                  aria-describedby="error_direccion"
                   required
                   aria-required="true"
                 />
               </div>
+              <p id="error_direccion" class="mensaje_error_campo oculto" role="alert"></p>
             </div>
           </div>
 
-          <!-- Mapa interactivo (placeholder) -->
-          <div class="mapa_placeholder" role="img" aria-label="Selector de ubicación en mapa">
-            <div class="mapa_placeholder__superposicion"></div>
-            <div class="mapa_placeholder__contenido">
-              <div class="mapa_placeholder__pin" aria-hidden="true">
-                <img src="../assets/iconos/mapa.svg" alt="" />
+          <!-- Mapa interactivo real (Leaflet) y coordenadas opcionales -->
+          <div class="contenedor_mapa_ubicacion">
+            <div class="barra_acciones_mapa">
+              <div>
+                <div class="barra_acciones_mapa__fila_titulo">
+                  <p class="barra_acciones_mapa__titulo">Verificación en el mapa y coordenadas</p>
+                  <span class="etiqueta_opcional_mapa">Ajuste opcional</span>
+                </div>
+                <p class="barra_acciones_mapa__subtitulo">
+                  La ubicación se guardará automáticamente según tu dirección para mostrarse en el mapa del inicio. Puedes arrastrar el pin para afinarla o ingresar coordenadas para rellenar la dirección.
+                </p>
               </div>
-              <p class="mapa_placeholder__titulo">Selecciona la ubicación exacta</p>
-              <p class="mapa_placeholder__subtitulo">Haz clic para marcar el punto en el mapa</p>
-              <button type="button" class="boton_mapa" onclick="abrir_mapa()">
-                Abrir mapa interactivo
+              <div class="barra_acciones_mapa__botones">
+                <button type="button" id="boton_geocodificar_direccion" class="boton_mapa">
+                  Ubicar dirección en el mapa
+                </button>
+                <button type="button" id="boton_limpiar_pin" class="boton_mapa_secundario oculto">
+                  Restablecer ubicación
+                </button>
+              </div>
+            </div>
+
+            <div class="fila_coordenadas_opcionales">
+              <div class="campo_formulario">
+                <label class="campo_formulario__etiqueta_pequena" for="input_latitud_mapa">Latitud (opcional)</label>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  id="input_latitud_mapa"
+                  class="campo_formulario__input"
+                  placeholder="Ej. 4.678120"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="campo_formulario">
+                <label class="campo_formulario__etiqueta_pequena" for="input_longitud_mapa">Longitud (opcional)</label>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  id="input_longitud_mapa"
+                  class="campo_formulario__input"
+                  placeholder="Ej. -74.055430"
+                  autocomplete="off"
+                />
+              </div>
+              <button type="button" id="boton_aplicar_coordenadas" class="boton_secundario boton_aplicar_coordenadas">
+                Ubicar coordenadas y rellenar dirección
               </button>
             </div>
+            <p id="error_coordenadas_mapa" class="mensaje_error_campo oculto" role="alert"></p>
+
+            <div id="mapa_publicacion" class="mapa_publicacion" aria-label="Mapa interactivo opcional para verificar ubicación o seleccionar coordenadas"></div>
+
+            <div id="sugerencia_direccion_mapa" class="sugerencia_direccion_mapa oculto" role="status" aria-live="polite">
+              <span id="texto_sugerencia_direccion_mapa" class="sugerencia_direccion_mapa__texto"></span>
+              <button type="button" id="boton_usar_direccion_mapa" class="boton_usar_sugerencia_mapa">
+                Usar esta dirección
+              </button>
+            </div>
+
+            <p id="estado_coordenadas_mapa" class="estado_coordenadas_mapa">
+              Al escribir la dirección o publicar, guardaremos automáticamente la ubicación para el mapa del inicio.
+            </p>
           </div>
 
         </div>
@@ -251,75 +437,91 @@
           <h2 id="titulo_detalles" class="seccion_formulario__titulo">Detalles del Inmueble</h2>
         </div>
         <div class="seccion_formulario__cuerpo">
-          <div class="cuadricula_formulario cuadricula_formulario--dos_columnas">
-            <!-- Área -->
-            <div class="campo_formulario">
-              <label class="campo_formulario__etiqueta" for="area">
-                Área total <span class="campo_formulario__requerido" aria-label="requerido">*</span>
-              </label>
-              <div class="campo_formulario__control">
-                <img src="../assets/iconos/regla.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
-                <input
-                  type="text"
-                  id="area"
-                  name="area"
-                  class="campo_formulario__input campo_formulario__input--con_icono"
-                  placeholder="Ej. 85 m²"
-                  required
-                  aria-required="true"
-                />
-              </div>
+
+          <!-- Área -->
+          <div class="campo_formulario">
+            <label class="campo_formulario__etiqueta" for="area">
+              Área total (m²) <span class="campo_formulario__requerido" aria-label="requerido">*</span>
+            </label>
+            <div class="campo_formulario__control campo_formulario__control--con_sufijo">
+              <img src="../assets/iconos/regla.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
+              <input
+                type="number"
+                id="area"
+                name="area"
+                min="1"
+                max="1000000"
+                step="1"
+                class="campo_formulario__input campo_formulario__input--con_icono campo_formulario__input--con_sufijo"
+                placeholder="Ej. 85"
+                aria-describedby="error_area"
+                required
+                aria-required="true"
+              />
+              <span class="campo_formulario__sufijo" aria-hidden="true">m²</span>
             </div>
-            <!-- Piso -->
-            <div class="campo_formulario">
-              <label class="campo_formulario__etiqueta" for="piso">Piso</label>
-              <div class="contador_numerico" role="group" aria-label="Número de piso">
-                <button type="button" class="contador_numerico__boton" onclick="decrementar_contador('piso', 0)" aria-label="Disminuir piso">−</button>
-                <output id="piso" name="piso" class="contador_numerico__valor" aria-live="polite">1</output>
-                <button type="button" class="contador_numerico__boton" onclick="incrementar_contador('piso')" aria-label="Aumentar piso">+</button>
-              </div>
-            </div>
+            <p id="error_area" class="mensaje_error_campo oculto" role="alert"></p>
           </div>
 
-          <!-- Habitaciones, Baños, Parqueaderos -->
+          <!-- Pisos, Habitaciones, Baños -->
           <div class="cuadricula_formulario cuadricula_formulario--tres_columnas">
+            <div class="campo_formulario">
+              <label for="piso" class="campo_formulario__etiqueta">Pisos / Nivel</label>
+              <div class="contador_numerico" role="group" aria-label="Número de pisos o nivel">
+                <button type="button" class="contador_numerico__boton" data-contador="piso" data-accion="restar" aria-label="Disminuir piso">−</button>
+                <output id="piso" name="piso" class="contador_numerico__valor" aria-live="polite">1</output>
+                <button type="button" class="contador_numerico__boton" data-contador="piso" data-accion="sumar" aria-label="Aumentar piso">+</button>
+              </div>
+              <p class="campo_formulario__ayuda">Mínimo 1, máximo 200</p>
+            </div>
+
             <div class="campo_formulario">
               <label for="habitaciones" class="campo_formulario__etiqueta">Habitaciones</label>
               <div class="contador_numerico" role="group" aria-label="Número de habitaciones">
-                <button type="button" class="contador_numerico__boton" onclick="decrementar_contador('habitaciones', 0)" aria-label="Disminuir habitaciones">−</button>
+                <button type="button" class="contador_numerico__boton" data-contador="habitaciones" data-accion="restar" aria-label="Disminuir habitaciones">−</button>
                 <output id="habitaciones" name="habitaciones" class="contador_numerico__valor" aria-live="polite">1</output>
-                <button type="button" class="contador_numerico__boton" onclick="incrementar_contador('habitaciones')" aria-label="Aumentar habitaciones">+</button>
+                <button type="button" class="contador_numerico__boton" data-contador="habitaciones" data-accion="sumar" aria-label="Aumentar habitaciones">+</button>
               </div>
+              <p class="campo_formulario__ayuda">Entre 0 y 10</p>
             </div>
+
             <div class="campo_formulario">
               <label for="banios" class="campo_formulario__etiqueta">Baños</label>
               <div class="contador_numerico" role="group" aria-label="Número de baños">
-                <button type="button" class="contador_numerico__boton" onclick="decrementar_contador('banios', 0)" aria-label="Disminuir baños">−</button>
+                <button type="button" class="contador_numerico__boton" data-contador="banios" data-accion="restar" aria-label="Disminuir baños">−</button>
                 <output id="banios" name="banios" class="contador_numerico__valor" aria-live="polite">1</output>
-                <button type="button" class="contador_numerico__boton" onclick="incrementar_contador('banios')" aria-label="Aumentar baños">+</button>
+                <button type="button" class="contador_numerico__boton" data-contador="banios" data-accion="sumar" aria-label="Aumentar baños">+</button>
               </div>
+              <p class="campo_formulario__ayuda">Entre 0 y 10</p>
             </div>
           </div>
 
           <!-- Descripción -->
           <div class="campo_formulario">
-            <label class="campo_formulario__etiqueta" for="descripcion">Descripción del inmueble</label>
+            <label class="campo_formulario__etiqueta" for="descripcion">
+              Descripción del inmueble <span class="campo_formulario__requerido" aria-label="requerido">*</span>
+            </label>
             <textarea
               id="descripcion"
               name="descripcion"
               class="campo_formulario__textarea"
-              placeholder="Describe las características más destacadas de tu inmueble, acabados, vista, entorno, etc."
+              placeholder="Describe las características más destacadas de tu inmueble, acabados, vista, iluminación, entorno, etc."
               rows="4"
               maxlength="800"
-              aria-describedby="contador_descripcion"
+              aria-describedby="contador_descripcion error_descripcion"
+              required
+              aria-required="true"
             ></textarea>
-            <p id="contador_descripcion" class="campo_formulario__contador" aria-live="polite">0 / 800 caracteres</p>
+            <div class="fila_ayuda_descripcion">
+              <p id="error_descripcion" class="mensaje_error_campo oculto" role="alert"></p>
+              <p id="contador_descripcion" class="campo_formulario__contador" aria-live="polite">0 / 800 caracteres</p>
+            </div>
           </div>
 
         </div>
       </section>
 
-      <!-- ── Sección 04: Amenidades ── -->
+      <!-- ── Sección 04: Amenidades y Características ── -->
       <section class="seccion_formulario" aria-labelledby="titulo_amenidades">
         <div class="seccion_formulario__encabezado">
           <span class="seccion_formulario__paso" aria-hidden="true">04</span>
@@ -328,10 +530,47 @@
           <h2 id="titulo_amenidades" class="seccion_formulario__titulo">Amenidades y Características</h2>
         </div>
         <div class="seccion_formulario__cuerpo">
-          <div id="grupo_amenidades" class="grupo_amenidades" role="group" aria-label="Selecciona las amenidades disponibles">
-            <!-- Las amenidades se generan dinámicamente desde JS -->
+
+          <!-- Bandeja de seleccionadas -->
+          <div id="bandeja_amenidades_seleccionadas" class="bandeja_seleccionadas">
+            <div class="bandeja_seleccionadas__cabecera">
+              <p id="contador_amenidades" class="bandeja_seleccionadas__contador" aria-live="polite">0 características seleccionadas</p>
+              <button type="button" id="boton_limpiar_amenidades" class="boton_texto_dorado oculto">Limpiar selección</button>
+            </div>
+            <div id="lista_chips_seleccionados" class="chips_seleccionados" aria-label="Características seleccionadas"></div>
           </div>
-          <p id="contador_amenidades" class="campo_formulario__ayuda" aria-live="polite" style="display:none"></p>
+
+          <!-- Buscador + agregar personalizada -->
+          <div class="barra_herramientas_amenidades">
+            <div class="campo_formulario__control campo_busqueda_amenidades">
+              <img src="../assets/iconos/buscar.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
+              <input
+                type="search"
+                id="buscador_amenidades"
+                class="campo_formulario__input campo_formulario__input--con_icono"
+                placeholder="Filtrar características del catálogo..."
+                aria-label="Filtrar características del catálogo"
+              />
+            </div>
+            <div class="grupo_nueva_amenidad">
+              <input
+                type="text"
+                id="input_nueva_amenidad"
+                class="campo_formulario__input"
+                placeholder="¿Falta alguna? Ej. Paneles solares"
+                maxlength="100"
+                aria-label="Nombre de nueva característica"
+              />
+              <button type="button" id="boton_agregar_amenidad_nueva" class="boton_secundario">
+                + Añadir
+              </button>
+            </div>
+          </div>
+
+          <!-- Catálogo categorizado -->
+          <div id="grupo_amenidades" class="catalogo_amenidades" role="group" aria-label="Selecciona las amenidades disponibles">
+            <!-- Generado dinámicamente por JS -->
+          </div>
         </div>
       </section>
 
@@ -345,33 +584,29 @@
         </div>
 
         <div class="seccion_formulario__cuerpo">
-          <!-- Campo para pegar la URL y el botón que activa agregar_foto_por_url() -->
           <div class="campo_formulario">
             <label class="campo_formulario__etiqueta" for="input_url_foto">
               URL de la fotografía
             </label>
-            <div class="campo_formulario__control" style="display: flex; gap: 8px;">
+            <div class="fila_agregar_foto">
               <input
                 type="url"
                 id="input_url_foto"
                 class="campo_formulario__input"
                 placeholder="https://ejemplo.com/imagen.jpg"
-                onkeydown="if(event.key === 'Enter') { event.preventDefault(); agregar_foto_por_url(); }"
+                maxlength="255"
+                aria-describedby="error_url_foto"
               />
-              <button
-                type="button"
-                class="boton_secundario"
-                onclick="agregar_foto_por_url()"
-              >
+              <button type="button" id="boton_agregar_foto_url" class="boton_secundario">
                 Agregar
               </button>
             </div>
+            <p class="campo_formulario__ayuda">Ingresa enlaces públicos http/https (máximo 255 caracteres por URL).</p>
+            <p id="error_url_foto" class="mensaje_error_campo oculto" role="alert"></p>
           </div>
 
-          <!-- Galería de fotos que renderizar_galeria_fotos() va a poblar -->
           <ul id="galeria_fotos" class="galeria_fotos" role="list" aria-label="Fotografías cargadas"></ul>
 
-          <!-- Contador dinámico que actualiza tu JS -->
           <p id="contador_fotos" class="campo_formulario__ayuda" aria-live="polite">
             0 fotos agregadas. La primera será la imagen principal (portada).
           </p>
@@ -387,68 +622,21 @@
           <h2 id="titulo_propietario" class="seccion_formulario__titulo">Información del Propietario</h2>
         </div>
         <div class="seccion_formulario__cuerpo">
-          <div class="cuadricula_formulario cuadricula_formulario--dos_columnas">
-            <!-- Nombre (proximamente)
-            <div class="campo_formulario campo_formulario--completo">
-              <label class="campo_formulario__etiqueta" for="nombre_propietario">
-                Nombre completo <span class="campo_formulario__requerido" aria-label="requerido">*</span>
-              </label>
-              <div class="campo_formulario__control">
-                <img src="../assets/iconos/usuario.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
-                <input
-                  type="text"
-                  id="nombre_propietario"
-                  name="nombre_propietario"
-                  class="campo_formulario__input campo_formulario__input--con_icono"
-                  placeholder="Juan Carlos Ramírez"
-                  required
-                  aria-required="true"
-                />
-              </div>
+          <div class="tarjeta_propietario_resumen">
+            <div id="prop_avatar" class="tarjeta_propietario_resumen__avatar" aria-hidden="true">--</div>
+            <div class="tarjeta_propietario_resumen__datos">
+              <p id="prop_nombre" class="tarjeta_propietario_resumen__nombre">Cargando cuenta...</p>
+              <p class="tarjeta_propietario_resumen__meta">
+                <span id="prop_correo">--</span> · <span id="prop_telefono">--</span>
+              </p>
             </div>
-            <!-- Correo -->
-            <div class="campo_formulario">
-              <label class="campo_formulario__etiqueta" for="correo_propietario">
-                Correo electrónico <span class="campo_formulario__requerido" aria-label="requerido">*</span>
-              </label>
-              <div class="campo_formulario__control">
-                <img src="../assets/iconos/correo.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
-                <input
-                  type="email"
-                  id="correo_propietario"
-                  name="correo_propietario"
-                  class="campo_formulario__input campo_formulario__input--con_icono"
-                  placeholder="correo@ejemplo.com"
-                  required
-                  aria-required="true"
-                />
-              </div>
-            </div>
-            <!-- Teléfono -->
-            <div class="campo_formulario">
-              <label class="campo_formulario__etiqueta" for="telefono_propietario">
-                Teléfono de contacto <span class="campo_formulario__requerido" aria-label="requerido">*</span>
-              </label>
-              <div class="campo_formulario__control">
-                <img src="../assets/iconos/telefono.svg" alt="" class="campo_formulario__icono_input" aria-hidden="true" />
-                <input
-                  type="tel"
-                  id="telefono_propietario"
-                  name="telefono_propietario"
-                  class="campo_formulario__input campo_formulario__input--con_icono"
-                  placeholder="+57 300 000 0000"
-                  required
-                  aria-required="true"
-                />
-              </div>
-            </div>
-          </div> -->
-          <!-- Aviso de privacidad -->
+            <a href="perfil.html" class="boton_texto_dorado">Editar perfil</a>
+          </div>
+
           <div class="aviso_privacidad" role="note">
             <img src="../assets/iconos/info.svg" alt="Información:" class="aviso_privacidad__icono" />
             <p class="aviso_privacidad__texto">
-              Tu información solo será visible para el equipo de verificación.
-              Los interesados en el inmueble se comunicarán a través de nuestra plataforma.
+              El inmueble quedará asociado automáticamente a tu cuenta autenticada y se enviará en estado pendiente para revisión de un administrador.
             </p>
           </div>
         </div>
@@ -457,10 +645,9 @@
       <!-- Barra de envío -->
       <div class="barra_envio">
         <p class="barra_envio__terminos">
-          Al publicar aceptas nuestros
-          <a href="#" class="barra_envio__enlace">términos y condiciones</a>
+          Al publicar aceptas que un administrador revise y apruebe la publicación antes de mostrarse al público.
         </p>
-        <button type="submit" class="boton_primario boton_primario--grande">
+        <button type="submit" id="boton_submit_publicar" class="boton_primario boton_primario--grande">
           Publicar inmueble
         </button>
       </div>
@@ -475,21 +662,20 @@
         </div>
         <h2 id="titulo_confirmacion" class="modal_confirmacion__titulo">¡Publicación enviada!</h2>
         <p class="modal_confirmacion__texto">
-          Tu inmueble ha sido enviado para revisión. Un administrador verificará
-          la información en un plazo de 24–48 horas.
+          Tu inmueble ha sido enviado para revisión. Un administrador verificará la información antes de publicarlo en la plataforma.
         </p>
-        <div class="modal_confirmacion__radicado">
-          <p class="modal_confirmacion__radicado_etiqueta">NÚMERO DE RADICADO</p>
-          <p id="numero_radicado" class="modal_confirmacion__radicado_numero"></p>
+        <div class="modal_confirmacion__acciones">
+          <button type="button" id="boton_publicar_otro" class="boton_primario boton_primario--bloque">
+            Publicar otro inmueble
+          </button>
+          <a href="index.html" class="boton_modal_enlace">
+            Ir al inicio
+          </a>
         </div>
-        <button type="button" class="boton_primario boton_primario--bloque" onclick="cerrar_confirmacion()">
-          Publicar otro inmueble
-        </button>
       </div>
     </div>
 
   </main><!-- /pantalla_publicar -->
-  <script src="../javascript/main.js"></script>
   <script src="../javascript/mainpublicar_inmueble.js"></script>
 </body>
 </html>

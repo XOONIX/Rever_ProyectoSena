@@ -368,18 +368,84 @@ function inicializar_recuperacion() {
     });
 }
 
+function mostrar_alerta_login(mensaje, tipo = 'error') {
+    const alerta = obtenerRecup('alerta_login_general');
+    if (!alerta) return;
+    alerta.textContent = mensaje;
+    alerta.classList.remove('oculto', 'exito');
+    if (tipo === 'exito') alerta.classList.add('exito');
+}
+
+function limpiar_alerta_login() {
+    const alerta = obtenerRecup('alerta_login_general');
+    if (!alerta) return;
+    alerta.textContent = '';
+    alerta.classList.add('oculto');
+    alerta.classList.remove('exito');
+}
+
+function establecer_error_campo_login(campo, idError, mensaje) {
+    if (campo) campo.classList.add('invalido');
+    mostrar_error_recup(idError, mensaje);
+}
+
+function limpiar_error_campo_login(campo, idError) {
+    if (campo) campo.classList.remove('invalido');
+    limpiar_error_recup(idError);
+}
+
 const formularioLogin = document.querySelector('.formulario_login');
 if (formularioLogin) {
+    const campoCorreoLogin = obtenerRecup('correo_electronico');
+    const campoContrasenaLogin = obtenerRecup('contrasena');
+
+    campoCorreoLogin?.addEventListener('input', () => {
+        limpiar_error_campo_login(campoCorreoLogin, 'error_login_correo');
+        limpiar_alerta_login();
+    });
+
+    campoContrasenaLogin?.addEventListener('input', () => {
+        limpiar_error_campo_login(campoContrasenaLogin, 'error_login_contrasena');
+        limpiar_alerta_login();
+    });
+
     formularioLogin.addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        limpiar_alerta_login();
+        limpiar_error_campo_login(campoCorreoLogin, 'error_login_correo');
+        limpiar_error_campo_login(campoContrasenaLogin, 'error_login_contrasena');
+
+        const correo = campoCorreoLogin?.value.trim() || '';
+        const contrasena = campoContrasenaLogin?.value || '';
+        let primerCampoInvalido = null;
+
+        if (!correo) {
+            establecer_error_campo_login(campoCorreoLogin, 'error_login_correo', 'Ingresa tu correo electrónico.');
+            primerCampoInvalido = primerCampoInvalido || campoCorreoLogin;
+        } else if (!campoCorreoLogin.checkValidity()) {
+            establecer_error_campo_login(campoCorreoLogin, 'error_login_correo', 'Ingresa un correo electrónico válido.');
+            primerCampoInvalido = primerCampoInvalido || campoCorreoLogin;
+        }
+
+        if (!contrasena.trim()) {
+            establecer_error_campo_login(campoContrasenaLogin, 'error_login_contrasena', 'Ingresa tu contraseña.');
+            primerCampoInvalido = primerCampoInvalido || campoContrasenaLogin;
+        }
+
+        if (primerCampoInvalido) {
+            mostrar_notificacion('Completa los campos obligatorios antes de iniciar sesión.', 'error');
+            primerCampoInvalido.focus();
+            return;
+        }
 
         const botonSubmit = e.target.querySelector('button[type="submit"]');
         botonSubmit.disabled = true;
         botonSubmit.textContent = 'Ingresando...';
 
         const datos = {
-            correo: document.getElementById('correo_electronico').value,
-            contraseña: document.getElementById('contrasena').value
+            correo: correo,
+            contraseña: contrasena
         };
 
         try {
@@ -390,8 +456,8 @@ if (formularioLogin) {
             });
 
             if (!response.ok) {
-                const mensajeError = await response.text();
-                throw new Error(mensajeError || 'Correo o contraseña incorrectos');
+                const mensajeError = await leer_mensaje_respuesta(response, 'Correo o contraseña incorrectos');
+                throw new Error(mensajeError);
             }
 
             // 1. Convierte la respuesta en JSON para sacar el token
@@ -418,7 +484,11 @@ if (formularioLogin) {
                 globalThis.location.href = rutas[usuario?.idRol] || 'index.html';
             }
         } catch (error) {
-            mostrar_notificacion(error.message, 'error');
+            const mensaje = error.message === 'Failed to fetch'
+                ? 'No se pudo conectar con el servidor. Verifica que la API esté activa.'
+                : (error.message || 'No se pudo iniciar sesión.');
+            mostrar_alerta_login(mensaje, 'error');
+            mostrar_notificacion(mensaje, 'error');
             console.error(error);
             botonSubmit.disabled = false;
             botonSubmit.textContent = 'Iniciar Sesión';

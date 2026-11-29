@@ -464,6 +464,67 @@ namespace rever.Tests.Controllers
             _usuarioRepositoryMock.Verify(r => r.PutUsuario(usuario), Times.Once);
         }
 
+        [Fact]
+        public async Task Register_NoAdminIntentaCrearAdmin_RetornaBadRequest()
+        {
+            var nuevoAdmin = new Usuario
+            {
+                Nombre = "No Permitido",
+                Correo = "nopermitido@rever.com",
+                Telefono = "3001234567",
+                Contraseña = "Password123",
+                IdRol = 1
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(nuevoAdmin.Correo))
+                .ReturnsAsync((Usuario?)null);
+
+            var result = await _sut.Register(nuevoAdmin);
+
+            var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+            badRequest.Value.Should().Be("Solo se permite la creación de usuarios con rol 2 o 3.");
+            _usuarioRepositoryMock.Verify(r => r.PostUsuario(It.IsAny<Usuario>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Register_AdminAutenticadoCreaOtroAdmin_GuardaPendienteDeVerificacionYEnviaCorreo()
+        {
+            _sut.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, "1"),
+                new Claim(ClaimTypes.Role, "1"),
+                new Claim(ClaimTypes.Name, "admin@rever.com")
+            }, "TestAuth"));
+
+            var nuevoAdmin = new Usuario
+            {
+                Nombre = "Nuevo Admin",
+                Correo = "nuevo.admin@rever.com",
+                Telefono = "3001234567",
+                Contraseña = "Password123",
+                IdRol = 1
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(nuevoAdmin.Correo))
+                .ReturnsAsync((Usuario?)null);
+            _usuarioRepositoryMock
+                .Setup(r => r.PostUsuario(It.IsAny<Usuario>()))
+                .ReturnsAsync(true);
+
+            var result = await _sut.Register(nuevoAdmin);
+
+            result.Should().BeOfType<OkObjectResult>();
+            nuevoAdmin.IdRol.Should().Be(1);
+            nuevoAdmin.Confirmado.Should().BeFalse();
+            nuevoAdmin.TokenConfirmacion.Should().NotBeNullOrWhiteSpace();
+            _usuarioRepositoryMock.Verify(r => r.PostUsuario(nuevoAdmin), Times.Once);
+            _emailServiceMock.Verify(
+                e => e.SendEmailAsync(nuevoAdmin.Correo, "Confirma tu cuenta de Rever", It.IsAny<string>()),
+                Times.Once);
+        }
+
         #endregion
     }
 }

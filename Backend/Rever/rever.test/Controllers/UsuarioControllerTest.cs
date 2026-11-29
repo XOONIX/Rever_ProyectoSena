@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using rever.Controllers;
 using rever.Models;
@@ -231,6 +232,23 @@ namespace rever.Tests.Controllers
             var result = await _sut.ObtenerUsuario(8);
 
             // --- ASSERT ---
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            objectResult.Value.Should().BeEquivalentTo(usuarioDb);
+        }
+
+        [Fact]
+        public async Task ObtenerUsuario_AdminRol1PerfilAjeno_RetornaOkConObjeto()
+        {
+            ControllerTestHelper.AsignarUsuario(_sut, ControllerTestHelper.CrearUsuario(1, ControllerTestHelper.RolAdmin));
+            var usuarioDb = CrearUsuarioModelo(8);
+
+            _repositoryMock
+                .Setup(r => r.GetUsuarioById(8))
+                .ReturnsAsync(usuarioDb);
+
+            var result = await _sut.ObtenerUsuario(8);
+
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(200);
             objectResult.Value.Should().BeEquivalentTo(usuarioDb);
@@ -725,6 +743,27 @@ namespace rever.Tests.Controllers
             // --- ASSERT ---
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(200);
+        }
+
+        [Fact]
+        public async Task DeleteUsuario_ErrorIntegridadDbUpdateException_RetornaConflict409()
+        {
+            ControllerTestHelper.AsignarUsuario(_sut, ControllerTestHelper.CrearUsuario(1, ControllerTestHelper.RolAdmin));
+            var usuarioExistente = CrearUsuarioModelo(8);
+
+            _repositoryMock
+                .Setup(r => r.GetUsuarioById(8))
+                .ReturnsAsync(usuarioExistente);
+
+            _repositoryMock
+                .Setup(r => r.DeleteUsuario(usuarioExistente))
+                .ThrowsAsync(new DbUpdateException("FK conflict"));
+
+            var result = await _sut.DeleteUsuario(8);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(409);
+            objectResult.Value.Should().Be("409: No se puede eliminar el usuario porque tiene inmuebles o contactos asociados.");
         }
 
         [Fact]

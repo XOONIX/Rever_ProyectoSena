@@ -13,68 +13,229 @@ function alternar_visibilidad_contrasena(id_campo, boton) {
     }
 }
 
-document.getElementById('formulario_registro').addEventListener('submit', async function (e) {
-    e.preventDefault();
-
-    const botonSubmit = e.target.querySelector('button[type="submit"]');
-    botonSubmit.disabled = true;
-    botonSubmit.textContent = 'Registrando...';
-
-    const contrasena = document.getElementById('contrasena').value;
-    const confirmarContrasena = document.getElementById('confirmar_contrasena').value;
-    const aceptarDatos = document.getElementById('aceptar_datos').checked;
-
-    if (contrasena !== confirmarContrasena) {
-        mostrar_notificacion('Las contraseñas no coinciden.', 'error');
-        botonSubmit.disabled = false;
-        botonSubmit.textContent = 'Registrarse';
-        return;
+function mostrar_error_registro(campo, idError, mensaje) {
+    if (campo) campo.classList.add('invalido');
+    const elError = document.getElementById(idError);
+    if (elError) {
+        elError.textContent = mensaje;
+        elError.classList.remove('oculto');
     }
+}
 
-    if (!aceptarDatos) {
-        mostrar_notificacion('Debes aceptar el tratamiento de datos personales para continuar.', 'error');
-        botonSubmit.disabled = false;
-        botonSubmit.textContent = 'Registrarse';
-        return;
+function limpiar_error_registro(campo, idError) {
+    if (campo) campo.classList.remove('invalido', 'valido');
+    const elError = document.getElementById(idError);
+    if (elError) {
+        elError.textContent = '';
+        elError.classList.add('oculto');
     }
+}
 
-    const datosRegistro = {
-        nombre: document.getElementById('nombre_completo').value,
-        correo: document.getElementById('correo_electronico').value,
-        telefono: document.getElementById('telefono_contacto').value,
-        contraseña: contrasena,
-        idRol: Number.parseInt(document.getElementById('tipo_usuario').value, 10)
-    };
+function mostrar_alerta_registro(mensaje, tipo = 'error') {
+    const alerta = document.getElementById('alerta_registro_general');
+    if (!alerta) return;
+    alerta.textContent = mensaje;
+    alerta.classList.remove('oculto', 'exito');
+    if (tipo === 'exito') alerta.classList.add('exito');
+}
+
+function limpiar_alerta_registro() {
+    const alerta = document.getElementById('alerta_registro_general');
+    if (!alerta) return;
+    alerta.textContent = '';
+    alerta.classList.add('oculto');
+    alerta.classList.remove('exito');
+}
+
+async function extraer_mensaje_error_registro(respuesta, fallback) {
+    const texto = await respuesta.text();
+    if (!texto) return fallback;
 
     try {
-        const respuesta = await fetch(`${API_BASE}/Auth/Register`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-App-Origin': window.location.origin
-            },
-            body: JSON.stringify(datosRegistro)
-        });
-
-        const texto = await respuesta.text();
-        let mensaje = texto;
-        try {
-            const json = JSON.parse(texto);
-            mensaje = json.message || json.title || JSON.stringify(json);
-        } catch {
+        const json = JSON.parse(texto);
+        if (json.errors) {
+            const mensajes = Object.values(json.errors).flat();
+            if (mensajes.length > 0) return mensajes.join(' ');
         }
-
-        if (!respuesta.ok) {
-            throw new Error(mensaje || 'Error al registrar usuario');
-        }
-
-        // Mostrar notificación
-        mostrar_notificacion('¡Registro exitoso! Revisa tu correo para confirmar tu cuenta.', 'exito');
-
-    } catch (error) {
-        mostrar_notificacion(error.message, 'error');
-        console.error(error);
-        botonSubmit.disabled = false;
-        botonSubmit.textContent = 'Registrarse';
+        return json.message || json.title || texto;
+    } catch {
+        return texto;
     }
-});
+}
+
+const formularioRegistro = document.getElementById('formulario_registro');
+if (formularioRegistro) {
+    const campoNombre = document.getElementById('nombre_completo');
+    const campoCorreo = document.getElementById('correo_electronico');
+    const campoTelefono = document.getElementById('telefono_contacto');
+    const campoContrasena = document.getElementById('contrasena');
+    const campoConfirmar = document.getElementById('confirmar_contrasena');
+    const campoRol = document.getElementById('tipo_usuario');
+    const campoAceptar = document.getElementById('aceptar_datos');
+    const grupoAceptar = document.getElementById('grupo_aceptar_datos');
+
+    campoNombre?.addEventListener('input', () => {
+        limpiar_error_registro(campoNombre, 'error_reg_nombre');
+        limpiar_alerta_registro();
+    });
+
+    campoCorreo?.addEventListener('input', () => {
+        limpiar_error_registro(campoCorreo, 'error_reg_correo');
+        limpiar_alerta_registro();
+    });
+
+    campoTelefono?.addEventListener('input', () => {
+        limpiar_error_registro(campoTelefono, 'error_reg_telefono');
+        limpiar_alerta_registro();
+    });
+
+    campoContrasena?.addEventListener('input', () => {
+        limpiar_error_registro(campoContrasena, 'error_reg_contrasena');
+        if (campoConfirmar?.value && campoContrasena.value === campoConfirmar.value) {
+            limpiar_error_registro(campoConfirmar, 'error_reg_confirmar');
+            campoConfirmar.classList.add('valido');
+        }
+        limpiar_alerta_registro();
+    });
+
+    campoConfirmar?.addEventListener('input', () => {
+        limpiar_error_registro(campoConfirmar, 'error_reg_confirmar');
+        if (campoConfirmar.value && campoContrasena?.value === campoConfirmar.value) {
+            campoConfirmar.classList.add('valido');
+        }
+        limpiar_alerta_registro();
+    });
+
+    campoRol?.addEventListener('change', () => {
+        limpiar_error_registro(campoRol, 'error_reg_rol');
+        limpiar_alerta_registro();
+    });
+
+    campoAceptar?.addEventListener('change', () => {
+        limpiar_error_registro(grupoAceptar, 'error_reg_datos');
+        limpiar_alerta_registro();
+    });
+
+    formularioRegistro.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        limpiar_alerta_registro();
+        limpiar_error_registro(campoNombre, 'error_reg_nombre');
+        limpiar_error_registro(campoCorreo, 'error_reg_correo');
+        limpiar_error_registro(campoTelefono, 'error_reg_telefono');
+        limpiar_error_registro(campoContrasena, 'error_reg_contrasena');
+        limpiar_error_registro(campoConfirmar, 'error_reg_confirmar');
+        limpiar_error_registro(campoRol, 'error_reg_rol');
+        limpiar_error_registro(grupoAceptar, 'error_reg_datos');
+
+        const nombre = campoNombre?.value.trim() || '';
+        const correo = campoCorreo?.value.trim() || '';
+        const telefono = campoTelefono?.value.trim() || '';
+        const contrasena = campoContrasena?.value || '';
+        const confirmarContrasena = campoConfirmar?.value || '';
+        const rolValor = campoRol?.value || '';
+        const aceptarDatos = Boolean(campoAceptar?.checked);
+
+        let primerInvalido = null;
+
+        if (!nombre) {
+            mostrar_error_registro(campoNombre, 'error_reg_nombre', 'Ingresa tu nombre completo.');
+            primerInvalido = primerInvalido || campoNombre;
+        } else if (nombre.length < 2) {
+            mostrar_error_registro(campoNombre, 'error_reg_nombre', 'El nombre debe tener al menos 2 caracteres.');
+            primerInvalido = primerInvalido || campoNombre;
+        }
+
+        if (!correo) {
+            mostrar_error_registro(campoCorreo, 'error_reg_correo', 'Ingresa tu correo electrónico.');
+            primerInvalido = primerInvalido || campoCorreo;
+        } else if (!campoCorreo.checkValidity()) {
+            mostrar_error_registro(campoCorreo, 'error_reg_correo', 'Ingresa un correo electrónico válido.');
+            primerInvalido = primerInvalido || campoCorreo;
+        }
+
+        const digitosTelefono = telefono.replace(/\D/g, '');
+        if (!telefono) {
+            mostrar_error_registro(campoTelefono, 'error_reg_telefono', 'Ingresa un número de teléfono.');
+            primerInvalido = primerInvalido || campoTelefono;
+        } else if (digitosTelefono.length < 7 || !/^[+\d\s()-]+$/.test(telefono)) {
+            mostrar_error_registro(campoTelefono, 'error_reg_telefono', 'Ingresa un teléfono válido (mínimo 7 dígitos).');
+            primerInvalido = primerInvalido || campoTelefono;
+        }
+
+        if (!contrasena) {
+            mostrar_error_registro(campoContrasena, 'error_reg_contrasena', 'Ingresa una contraseña.');
+            primerInvalido = primerInvalido || campoContrasena;
+        } else if (contrasena.length < 8) {
+            mostrar_error_registro(campoContrasena, 'error_reg_contrasena', 'La contraseña debe tener al menos 8 caracteres.');
+            primerInvalido = primerInvalido || campoContrasena;
+        }
+
+        if (!confirmarContrasena) {
+            mostrar_error_registro(campoConfirmar, 'error_reg_confirmar', 'Confirma tu contraseña.');
+            primerInvalido = primerInvalido || campoConfirmar;
+        } else if (contrasena !== confirmarContrasena) {
+            mostrar_error_registro(campoConfirmar, 'error_reg_confirmar', 'Las contraseñas no coinciden.');
+            primerInvalido = primerInvalido || campoConfirmar;
+        }
+
+        if (!rolValor) {
+            mostrar_error_registro(campoRol, 'error_reg_rol', 'Selecciona cómo deseas registrarte.');
+            primerInvalido = primerInvalido || campoRol;
+        }
+
+        if (!aceptarDatos) {
+            mostrar_error_registro(grupoAceptar, 'error_reg_datos', 'Debes aceptar el tratamiento de datos personales.');
+            primerInvalido = primerInvalido || campoAceptar;
+        }
+
+        if (primerInvalido) {
+            mostrar_notificacion('Completa correctamente los campos marcados antes de registrarte.', 'error');
+            primerInvalido.focus();
+            return;
+        }
+
+        const botonSubmit = e.target.querySelector('button[type="submit"]');
+        botonSubmit.disabled = true;
+        botonSubmit.textContent = 'Registrando...';
+
+        const datosRegistro = {
+            nombre: nombre,
+            correo: correo,
+            telefono: telefono,
+            contraseña: contrasena,
+            idRol: Number.parseInt(rolValor, 10)
+        };
+
+        try {
+            const respuesta = await fetch(`${API_BASE}/Auth/Register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-App-Origin': window.location.origin
+                },
+                body: JSON.stringify(datosRegistro)
+            });
+
+            if (!respuesta.ok) {
+                const mensajeError = await extraer_mensaje_error_registro(respuesta, 'Error al registrar usuario.');
+                throw new Error(mensajeError);
+            }
+
+            mostrar_alerta_registro('¡Registro exitoso! Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.', 'exito');
+            mostrar_notificacion('¡Registro exitoso! Revisa tu correo para confirmar tu cuenta.', 'exito');
+            formularioRegistro.reset();
+            campoConfirmar?.classList.remove('valido');
+        } catch (error) {
+            const mensaje = error.message === 'Failed to fetch'
+                ? 'No se pudo conectar con el servidor. Verifica que la API esté activa.'
+                : (error.message || 'No se pudo completar el registro.');
+            mostrar_alerta_registro(mensaje, 'error');
+            mostrar_notificacion(mensaje, 'error');
+            console.error(error);
+        } finally {
+            botonSubmit.disabled = false;
+            botonSubmit.textContent = 'Registrarse';
+        }
+    });
+}

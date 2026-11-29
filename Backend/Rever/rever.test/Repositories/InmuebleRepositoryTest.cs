@@ -185,13 +185,26 @@ namespace rever.Tests.Repositories
             context.Caracteristica.Add(caracteristica);
 
             var inmueble = CrearInmueble(1, idLocalidad: 1);
+            inmueble.IdEstado = 2; // Aprobado
             inmueble.Localidad = localidad;
             inmueble.TipoInmueble = tipo;
             inmueble.ModoTransaccion = modo;
             inmueble.Imagenes.Add(new Imagen { IdImagen = 1, Url = "http://img.jpg", Portada = true, IdInmueble = 1 });
             inmueble.InmuebleCaracteristicas.Add(new InmuebleCaracteristica { IdInmueble = 1, IdCaracteristica = 1, Caracteristica = caracteristica });
 
-            context.Inmueble.Add(inmueble);
+            var inmueblePendiente = CrearInmueble(2, idLocalidad: 1);
+            inmueblePendiente.IdEstado = 1;
+            inmueblePendiente.Localidad = localidad;
+            inmueblePendiente.TipoInmueble = tipo;
+            inmueblePendiente.ModoTransaccion = modo;
+
+            var inmuebleRechazado = CrearInmueble(3, idLocalidad: 1);
+            inmuebleRechazado.IdEstado = 3;
+            inmuebleRechazado.Localidad = localidad;
+            inmuebleRechazado.TipoInmueble = tipo;
+            inmuebleRechazado.ModoTransaccion = modo;
+
+            context.Inmueble.AddRange(inmueble, inmueblePendiente, inmuebleRechazado);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             var repository = new InmuebleRepository(context);
@@ -200,7 +213,7 @@ namespace rever.Tests.Repositories
             var listado = (await repository.GetListadoAsync()).ToList();
 
             // ASSERT
-            listado.Should().NotBeEmpty();
+            listado.Should().ContainSingle();
             var primero = listado.First();
             primero.IdInmueble.Should().Be(1);
             primero.Ciudad.Should().Be("Medellín");
@@ -208,6 +221,9 @@ namespace rever.Tests.Repositories
             primero.Tipo.Should().Be("Apartamento");
             primero.Modo.Should().Be("venta");
             primero.ImagenUrl.Should().Be("http://img.jpg");
+            primero.Direccion.Should().Be("Carrera 15 # 100-20");
+            primero.Latitud.Should().Be(4.678m);
+            primero.Longitud.Should().Be(-74.055m);
             primero.Caracteristicas.Should().Contain("Piscina");
         }
 
@@ -351,6 +367,187 @@ namespace rever.Tests.Repositories
             inmuebleEnBd!.Imagenes.Should().HaveCount(2);
             inmuebleEnBd.Imagenes.First(img => img.Url == "http://foto1.jpg").Portada.Should().BeTrue();
             inmuebleEnBd.InmuebleCaracteristicas.Should().HaveCount(2);
+        }
+
+        [Fact]
+        public async Task GetListadoAdminAsync_RetornaInmueblesConEstadoPropietarioEImagenes()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            var ciudad = new Ciudad { IdCiudad = 1, Nombre = "Bogotá" };
+            var localidad = new Localidad { IdLocalidad = 1, Nombre = "Chapinero", IdCiudad = 1, Ciudad = ciudad };
+            var tipo = new TipoInmueble { IdTipo = 1, Nombre = "Apartamento" };
+            var modo = new ModoTransaccion { IdModo = 1, Nombre = "Arriendo" };
+            var estado = new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" };
+            var usuario = new Usuario
+            {
+                IdUsuario = 5,
+                Nombre = "Laura AdminTest",
+                Correo = "laura@rever.com",
+                Contraseña = "hash",
+                Telefono = "3101112233",
+                IdRol = 2
+            };
+
+            context.Ciudad.Add(ciudad);
+            context.Localidad.Add(localidad);
+            context.TipoInmueble.Add(tipo);
+            context.ModoTransaccion.Add(modo);
+            context.EstadoPublicacion.Add(estado);
+            context.Usuario.Add(usuario);
+
+            var inmueble = CrearInmueble(1, idUsuario: 5, idLocalidad: 1);
+            inmueble.EstadoPublicacion = estado;
+            inmueble.Localidad = localidad;
+            inmueble.TipoInmueble = tipo;
+            inmueble.ModoTransaccion = modo;
+            inmueble.Usuario = usuario;
+            inmueble.Imagenes.Add(new Imagen { IdImagen = 10, Url = "http://img1.jpg", Portada = true, IdInmueble = 1 });
+
+            context.Inmueble.Add(inmueble);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = (await repository.GetListadoAdminAsync()).ToList();
+
+            resultado.Should().ContainSingle();
+            var item = resultado[0];
+            item.IdEstado.Should().Be(1);
+            item.Estado.Should().Be("pendiente");
+            item.Propietario.Should().Be("Laura AdminTest");
+            item.CorreoPropietario.Should().Be("laura@rever.com");
+            item.Imagenes.Should().ContainSingle(img => img.IdImagen == 10 && img.Portada);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoAsync_Valido_ActualizaEstadoYRetornaTrue()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.EstadoPublicacion.AddRange(
+                new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" },
+                new EstadoPublicacion { IdEstado = 2, Nombre = "aprobado" }
+            );
+            context.Inmueble.Add(CrearInmueble(1));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = await repository.ActualizarEstadoAsync(1, 2);
+
+            resultado.Should().BeTrue();
+            var enBd = await context.Inmueble.FirstAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken);
+            enBd.IdEstado.Should().Be(2);
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoAsync_InmuebleNoExiste_RetornaFalse()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.EstadoPublicacion.Add(new EstadoPublicacion { IdEstado = 2, Nombre = "aprobado" });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = await repository.ActualizarEstadoAsync(999, 2);
+
+            resultado.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoAsync_EstadoNoExiste_LanzaArgumentException()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.Inmueble.Add(CrearInmueble(1));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var accion = async () => await repository.ActualizarEstadoAsync(1, 999);
+
+            await accion.Should().ThrowAsync<ArgumentException>();
+        }
+
+        [Fact]
+        public async Task DeleteInmueble_ConDependencias_EliminaCascadaYRetornaTrue()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            var inmueble = CrearInmueble(1);
+            context.Inmueble.Add(inmueble);
+            context.Imagen.Add(new Imagen { IdImagen = 1, Url = "http://foto.jpg", IdInmueble = 1 });
+            context.InmuebleCaracteristica.Add(new InmuebleCaracteristica { IdInmueble = 1, IdCaracteristica = 1 });
+            context.Contacto.Add(new Contacto { IdContacto = 1, IdComprador = 2, IdVendedor = 1, IdInmueble = 1, Mensaje = "Hola" });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = await repository.DeleteInmueble(inmueble);
+
+            resultado.Should().BeTrue();
+            (await context.Inmueble.AnyAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken)).Should().BeFalse();
+            (await context.Imagen.AnyAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken)).Should().BeFalse();
+            (await context.InmuebleCaracteristica.AnyAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken)).Should().BeFalse();
+            (await context.Contacto.AnyAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken)).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task PostInmuebleCompleto_ConNuevasCaracteristicas_CreaNuevasYReutilizaExistentes()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.Localidad.Add(new Localidad { IdLocalidad = 1, Nombre = "Centro", IdCiudad = 1 });
+            context.Caracteristica.Add(new Caracteristica { IdCaracteristica = 1, Nombre = "Garaje" });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var dto = new CrearInmuebleDto
+            {
+                Titulo = "Casa Moderna",
+                Descripcion = "Con paneles y jacuzzi",
+                Precio = 500000000m,
+                IdTipo = 1,
+                IdModo = 1,
+                Direccion = "Carrera 7 # 45-10",
+                IdLocalidad = 1,
+                Habitaciones = 3,
+                Banos = 2,
+                Pisos = 2,
+                MetrosCuadrados = 150,
+                Estrato = 4,
+                CaracteristicasIds = new List<int> { 1 },
+                NuevasCaracteristicas = new List<string> { "garaje", "jacuzzi privado", "Jacuzzi Privado" }
+            };
+
+            var creado = await repository.PostInmuebleCompleto(dto, idUsuario: 10);
+
+            creado.Should().NotBeNull();
+            var totalCaracteristicas = await context.Caracteristica.CountAsync(TestContext.Current.CancellationToken);
+            totalCaracteristicas.Should().Be(2);
+
+            var relaciones = await context.InmuebleCaracteristica
+                .Include(ic => ic.Caracteristica)
+                .Where(ic => ic.IdInmueble == creado!.IdInmueble)
+                .ToListAsync(TestContext.Current.CancellationToken);
+
+            relaciones.Should().HaveCount(2);
+            relaciones.Select(r => r.Caracteristica!.Nombre).Should().Contain(new[] { "Garaje", "Jacuzzi privado" });
+        }
+
+        [Fact]
+        public async Task PostInmuebleCompleto_UrlImagenMayorA255_LanzaArgumentException()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.Localidad.Add(new Localidad { IdLocalidad = 1, Nombre = "Centro", IdCiudad = 1 });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var urlLarga = "https://ejemplo.com/" + new string('a', 245);
+            var dto = new CrearInmuebleDto
+            {
+                Titulo = "Apartamento",
+                Descripcion = "Prueba URL",
+                Direccion = "Calle 10 # 5-15",
+                IdLocalidad = 1,
+                ImagenesUrls = new List<string> { urlLarga }
+            };
+
+            var accion = async () => await repository.PostInmuebleCompleto(dto, idUsuario: 1);
+
+            await accion.Should().ThrowAsync<ArgumentException>()
+                .WithMessage("Cada URL de imagen no puede superar los 255 caracteres.");
         }
     }
 }

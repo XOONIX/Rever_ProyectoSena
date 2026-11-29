@@ -1,342 +1,595 @@
 /* ═══════════════════════════════════════════════════════
-   mainpanel_administrador.js - snake_case
+   mainpanel_administrador.js — Panel Administrador (snake_case)
+   Conectado a la API real de Rever
    ═══════════════════════════════════════════════════════ */
 
+'use strict';
+
+const API_BASE = globalThis.API_BASE || (globalThis.location.port === '5500' ? 'https://localhost:7015/api' : '/api');
+
 /* ──────────────────────────────────────────────────────
-   1. ESTADO GLOBAL
-   (SECCIÓN RECONSTRUIDA: faltaba en el archivo original)
+   1. ESTADO GLOBAL Y DATOS
    ────────────────────────────────────────────────────── */
 const estado = {
-  vista_admin_actual: "tablero",
-  filtro_inmuebles: "todos",
-  busqueda_inmuebles: "",
+  vista_admin_actual: 'tablero',
+  filtro_inmuebles: 'todos',
+  busqueda_inmuebles: '',
   inmueble_detalle_id: null,
-  filtro_reportes: "todos",
-  filtro_usuarios: "todos",
-  busqueda_usuarios: "",
-  filtro_vendedor_arrendatario: "todos",
-  busqueda_vendedor_arrendatario: "",
+  formulario_foto_abierto: false,
+  filtro_usuarios: 'todos',
+  busqueda_usuarios: '',
   menu_usuario_admin_abierto: false,
+  cargando: false,
+  error_carga: null,
+  usuario_actual: null,
+};
+
+const datos = {
+  inmuebles: [],
+  usuarios: [],
+  estados_publicacion: [],
+  roles: [],
+};
+
+const ESTADOS_FALLBACK = [
+  { idEstado: 1, nombre: 'pendiente' },
+  { idEstado: 2, nombre: 'aprobado' },
+  { idEstado: 3, nombre: 'rechazado' },
+];
+
+const ROLES_FALLBACK = [
+  { idRol: 1, nombre: 'Administrador' },
+  { idRol: 2, nombre: 'Vendedor' },
+  { idRol: 3, nombre: 'Comprador' },
+];
+
+const config_estado_inmueble = {
+  aprobado: { texto: 'Aprobado', clase: 'pildora_estado--verificada', color_punto: '#166534' },
+  pendiente: { texto: 'Pendiente', clase: 'pildora_estado--pendiente', color_punto: '#C9A84C' },
+  rechazado: { texto: 'Rechazado', clase: 'pildora_estado--rechazada', color_punto: '#991B1B' },
 };
 
 /* ──────────────────────────────────────────────────────
-   2. DATOS DE EJEMPLO
-   (SECCIÓN RECONSTRUIDA: reemplázala por tus datos reales
-    o por la carga desde tu API/base de datos)
+   2. UTILIDADES DE SEGURIDAD, FORMATO Y NOTIFICACIONES
    ────────────────────────────────────────────────────── */
-// Imagen de relleno (no depende de internet)
-function imagen_placeholder(texto, color) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" fill="#fff" font-family="Arial" font-size="28" text-anchor="middle" dominant-baseline="middle">${texto}</text></svg>`;
-  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+function imagen_placeholder(texto, color = '#6B7280') {
+  const texto_seguro = escapar_html(texto || 'Sin imagen');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" fill="#fff" font-family="Arial,sans-serif" font-size="24" text-anchor="middle" dominant-baseline="middle">${texto_seguro}</text></svg>`;
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
 }
 
-const inmuebles = [
-  {
-    id: 1, nombre: "Casa Colonial Quinta", ciudad: "Bogotá", tipo: "Casa",
-    propietario: "Carlos Mendoza", correo_prop: "carlos.mendoza@mail.com", telefono_prop: "+57 310 555 0101",
-    precio: "$4.500.000", estado: "verificada", fecha: "12 jun 2026",
-    foto: imagen_placeholder("Casa Colonial", "#8B6F47"),
-    fotos: [imagen_placeholder("Casa Colonial 1", "#8B6F47"), imagen_placeholder("Casa Colonial 2", "#A58A5E")],
-    descripcion: "Casa colonial restaurada con patio central y amplios espacios.",
-    amenidades: ["Patio", "Parqueadero", "Chimenea"],
-    direccion: "Cra 5 # 12-34", area: 220, habitaciones: 4, banos: 3,
-  },
-  {
-    id: 2, nombre: "Finca El Remanso", ciudad: "Villa de Leyva", tipo: "Finca",
-    propietario: "María Fernanda Ruiz", correo_prop: "maria.ruiz@mail.com", telefono_prop: "+57 311 555 0202",
-    precio: "$6.800.000", estado: "verificada", fecha: "11 jun 2026",
-    foto: imagen_placeholder("Finca El Remanso", "#4F7942"),
-    fotos: [imagen_placeholder("Finca 1", "#4F7942"), imagen_placeholder("Finca 2", "#6A9A5B")],
-    descripcion: "Finca campestre con piscina, zonas verdes y vista a la montaña.",
-    amenidades: ["Piscina", "Zona BBQ", "Jardín"],
-    direccion: "Vereda Sutamarchán km 3", area: 1500, habitaciones: 5, banos: 4,
-  },
-  {
-    id: 3, nombre: "Apartaestudio 304", ciudad: "Medellín", tipo: "Apartaestudio",
-    propietario: "Andrés Gómez", correo_prop: "andres.gomez@mail.com", telefono_prop: "+57 312 555 0303",
-    precio: "$1.600.000", estado: "rechazada", fecha: "11 jun 2026",
-    foto: imagen_placeholder("Apartaestudio 304", "#5B6C8F"),
-    fotos: [imagen_placeholder("Apartaestudio 1", "#5B6C8F")],
-    descripcion: "Apartaestudio amoblado cerca a la estación del metro.",
-    amenidades: ["Amoblado", "Internet"],
-    direccion: "Calle 10 # 40-22", area: 38, habitaciones: 0, banos: 1,
-  },
-  {
-    id: 4, nombre: "Penthouse Vista", ciudad: "Cartagena", tipo: "Penthouse",
-    propietario: "Laura Beltrán", correo_prop: "laura.beltran@mail.com", telefono_prop: "+57 313 555 0404",
-    precio: "$9.200.000", estado: "pendiente", fecha: "12 jun 2026",
-    foto: imagen_placeholder("Penthouse Vista", "#2F4858"),
-    fotos: [imagen_placeholder("Penthouse 1", "#2F4858"), imagen_placeholder("Penthouse 2", "#3E6075")],
-    descripcion: "Penthouse con terraza panorámica frente al mar.",
-    amenidades: ["Terraza", "Jacuzzi", "Gimnasio"],
-    direccion: "Av. San Martín # 8-10", area: 180, habitaciones: 3, banos: 3,
-  },
-  {
-    id: 5, nombre: "Oficina Centro Ejecutivo", ciudad: "Bogotá", tipo: "Oficina",
-    propietario: "Jorge Salcedo", correo_prop: "jorge.salcedo@mail.com", telefono_prop: "+57 314 555 0505",
-    precio: "$3.100.000", estado: "pendiente", fecha: "10 jun 2026",
-    foto: imagen_placeholder("Oficina Centro", "#6B6B6B"),
-    fotos: [imagen_placeholder("Oficina 1", "#6B6B6B")],
-    descripcion: "Oficina en edificio corporativo con recepción y sala de juntas.",
-    amenidades: ["Recepción", "Sala de juntas", "Parqueadero"],
-    direccion: "Cra 7 # 71-21", area: 95, habitaciones: 0, banos: 2,
-  },
-];
+function escapar_html(valor) {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-const reportes = [
-  { id: 1, tipo: "Fotos falsas", inmueble: "Penthouse Vista", inmueble_id: 4, reportante: "Pedro Ramírez",
-    correo_rep: "pedro.ramirez@mail.com", estado: "abierto", fecha: "12 jun 2026",
-    descripcion: "Las fotos publicadas no corresponden al inmueble real.", evidencia: "", expandido: false },
-  { id: 2, tipo: "Precio engañoso", inmueble: "Casa Colonial Quinta", inmueble_id: 1, reportante: "Sofía Herrera",
-    correo_rep: "sofia.herrera@mail.com", estado: "abierto", fecha: "11 jun 2026",
-    descripcion: "El precio final cobrado es distinto al publicado.", evidencia: "", expandido: false },
-  { id: 3, tipo: "Información incorrecta", inmueble: "Finca El Remanso", inmueble_id: 2, reportante: "Daniel Torres",
-    correo_rep: "daniel.torres@mail.com", estado: "revision", fecha: "10 jun 2026",
-    descripcion: "El área indicada no coincide con la real.", evidencia: "", expandido: false },
-  { id: 4, tipo: "Inmueble no disponible", inmueble: "Apartaestudio 304", inmueble_id: 3, reportante: "Camila Ortiz",
-    correo_rep: "camila.ortiz@mail.com", estado: "resuelto", fecha: "09 jun 2026",
-    descripcion: "El inmueble ya fue arrendado.", evidencia: "", expandido: false },
-  { id: 5, tipo: "Spam", inmueble: "Oficina Centro Ejecutivo", inmueble_id: 5, reportante: "Luis Prieto",
-    correo_rep: "luis.prieto@mail.com", estado: "descartado", fecha: "08 jun 2026",
-    descripcion: "Publicación duplicada.", evidencia: "", expandido: false },
-];
+function normalizar_texto(texto) {
+  return String(texto || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
 
-const usuarios = [
-  { id: 1, nombre: "Carlos Mendoza", iniciales: "CM", correo: "carlos.mendoza@mail.com", tipo: "propietario",
-    tipo_documento: "CC", numero_documento: "1012345678", telefono: "+57 310 555 0101", inmuebles: 1, registro: "01 mar 2026" },
-  { id: 2, nombre: "María Fernanda Ruiz", iniciales: "MR", correo: "maria.ruiz@mail.com", tipo: "propietario",
-    tipo_documento: "CC", numero_documento: "52345678", telefono: "+57 311 555 0202", inmuebles: 1, registro: "15 mar 2026" },
-  { id: 3, nombre: "Pedro Ramírez", iniciales: "PR", correo: "pedro.ramirez@mail.com", tipo: "comprador",
-    tipo_documento: "CC", numero_documento: "80123456", telefono: "+57 315 555 0606", inmuebles: 0, registro: "02 abr 2026" },
-  { id: 4, nombre: "Sofía Herrera", iniciales: "SH", correo: "sofia.herrera@mail.com", tipo: "comprador",
-    tipo_documento: "CE", numero_documento: "", telefono: "", inmuebles: 0, registro: "20 abr 2026" },
-];
+function obtener_iniciales(nombre) {
+  const partes = String(nombre || 'US').trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return 'US';
+  return partes.map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+}
 
-const vendedor_arrendatario = [
-  { id: 1, nombre: "Carlos Mendoza", iniciales: "CM", tipo: "vendedor", cedula: "1012345678",
-    correo: "carlos.mendoza@mail.com", telefono: "+57 310 555 0101", direccion: "Cra 5 # 12-34, Bogotá",
-    estado: "activo", inmuebles: 1, observaciones: "" },
-  { id: 2, nombre: "Camila Ortiz", iniciales: "CO", tipo: "arrendatario", cedula: "1098765432",
-    correo: "camila.ortiz@mail.com", telefono: "+57 316 555 0707", direccion: "Calle 10 # 40-22, Medellín",
-    estado: "pendiente", inmuebles: 1, observaciones: "Pendiente de validar contrato." },
-  { id: 3, nombre: "Jorge Salcedo", iniciales: "JS", tipo: "vendedor", cedula: "79876543",
-    correo: "jorge.salcedo@mail.com", telefono: "+57 314 555 0505", direccion: "Cra 7 # 71-21, Bogotá",
-    estado: "inactivo", inmuebles: 0, observaciones: "" },
-];
+function formatear_precio_cop(valor) {
+  const numero = Number(valor);
+  if (Number.isNaN(numero)) return '$0';
+  return `$${numero.toLocaleString('es-CO')}`;
+}
+
+function formatear_fecha(valor) {
+  if (!valor) return '--';
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return '--';
+  return fecha.toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function mostrar_notificacion(mensaje, tipo = 'info') {
+  const contenedor = document.getElementById('contenedor_notificaciones');
+  if (!contenedor) return;
+
+  const colores = {
+    exito: 'background:#10B981;color:#fff;',
+    error: 'background:#EF4444;color:#fff;',
+    info: 'background:#3B82F6;color:#fff;',
+  };
+
+  const notif = document.createElement('div');
+  notif.setAttribute('role', 'alert');
+  notif.className = 'toast_admin';
+  notif.style.cssText =
+    'padding:0.75rem 1.25rem;border-radius:0.5rem;font-size:0.875rem;font-weight:600;' +
+    'box-shadow:0 4px 12px rgba(0,0,0,0.15);max-width:22rem;' +
+    (colores[tipo] || colores.info);
+  notif.textContent = mensaje;
+
+  contenedor.appendChild(notif);
+  globalThis.setTimeout(() => {
+    notif.remove();
+  }, 3500);
+}
 
 /* ──────────────────────────────────────────────────────
-   3. TEXTOS / CONFIG
+   3. AUTENTICACIÓN JWT Y CLIENTE HTTP
    ────────────────────────────────────────────────────── */
-const config_estado_inmueble = {
-  verificada: { texto: "Verificada", clase: "pildora_estado--verificada", color_punto: "#166534" },
-  pendiente: { texto: "Pendiente", clase: "pildora_estado--pendiente", color_punto: "#C9A84C" },
-  rechazada: { texto: "Rechazada", clase: "pildora_estado--rechazada", color_punto: "#991B1B" },
-};
+function decodificar_jwt(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    if (!base64Url) return null;
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
 
-const config_estado_reporte = {
-  abierto: { texto: "Abierto", clase: "pildora_estado--abierto", color_punto: "#991B1B" },
-  revision: { texto: "En revisión", clase: "pildora_estado--revision", color_punto: "#C9A84C" },
-  resuelto: { texto: "Resuelto", clase: "pildora_estado--resuelto", color_punto: "#166534" },
-  descartado: { texto: "Descartado", clase: "pildora_estado--descartado", color_punto: "#6B7280" },
-};
+function obtener_usuario_desde_token() {
+  const token = localStorage.getItem('token');
+  if (!token) return null;
 
-const config_req = {
-  cedula: { etiqueta: "Cédula" },
-  contrato: { etiqueta: "Contrato" },
-  carta: { etiqueta: "Carta" },
-  foto_inmueble: { etiqueta: "Foto" },
-};
+  const payload = decodificar_jwt(token);
+  if (!payload) return null;
 
-const config_req_estado = {
-  completo: { clase: "card_usuario_movil__req--completo", icono: "✓" },
-  incompleto: { clase: "card_usuario_movil__req--incompleto", icono: "✕" },
-  pendiente: { clase: "card_usuario_movil__req--pendiente", icono: "⏳" },
-};
+  if (payload.exp && Date.now() >= payload.exp * 1000) {
+    return null;
+  }
 
+  const idRolRaw = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ?? payload.role;
+  const idUsuarioRaw = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ?? payload.nameid ?? payload.sub;
+  const correo = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] ?? payload.unique_name ?? payload.email ?? '';
+
+  return {
+    idUsuario: Number.parseInt(idUsuarioRaw, 10),
+    correo: String(correo || ''),
+    idRol: Number.parseInt(idRolRaw, 10),
+    nombre: String(payload.nombre || 'Administrador'),
+  };
+}
+
+function limpiar_sesion_y_redirigir(destino = '../html/login.html') {
+  localStorage.removeItem('sesion_activa');
+  localStorage.removeItem('token');
+  localStorage.removeItem('usuario_actual');
+  globalThis.location.href = destino;
+}
+
+function verificar_acceso_admin() {
+  const usuario = obtener_usuario_desde_token();
+  if (!usuario || Number.isNaN(usuario.idUsuario)) {
+    limpiar_sesion_y_redirigir('../html/login.html');
+    return null;
+  }
+
+  if (usuario.idRol !== 1) {
+    globalThis.location.href = '../html/index.html';
+    return null;
+  }
+
+  estado.usuario_actual = usuario;
+
+  const el_nombre = document.getElementById('admin_nombre_usuario');
+  const el_correo = document.getElementById('admin_correo_usuario');
+  if (el_nombre) el_nombre.textContent = usuario.nombre || 'Administrador';
+  if (el_correo) el_correo.textContent = usuario.correo || '';
+
+  return usuario;
+}
+
+async function leer_error_respuesta(respuesta, fallback) {
+  const texto = await respuesta.text();
+  if (!texto) return fallback;
+
+  try {
+    const json = JSON.parse(texto);
+    if (json.errors) {
+      const primero = Object.values(json.errors).flat()[0];
+      if (primero) return String(primero);
+    }
+    return json.message || json.title || texto;
+  } catch {
+    return texto;
+  }
+}
+
+async function fetch_api(ruta, opciones = {}) {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    limpiar_sesion_y_redirigir('../html/login.html');
+    throw new Error('Sesión no encontrada');
+  }
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    ...(opciones.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(opciones.headers || {}),
+  };
+
+  const respuesta = await fetch(`${API_BASE}${ruta}`, {
+    ...opciones,
+    headers,
+  });
+
+  if (respuesta.status === 401) {
+    limpiar_sesion_y_redirigir('../html/login.html');
+    throw new Error('Tu sesión ha expirado. Inicia sesión nuevamente.');
+  }
+
+  if (!respuesta.ok) {
+    const mensaje = await leer_error_respuesta(respuesta, `Error ${respuesta.status}`);
+    throw new Error(mensaje);
+  }
+
+  const contenido = await respuesta.text();
+  if (!contenido) return null;
+
+  try {
+    return JSON.parse(contenido);
+  } catch {
+    return contenido;
+  }
+}
 
 /* ──────────────────────────────────────────────────────
-   4. CAMBIO DE VISTA ADMIN
+   4. NORMALIZACIÓN DE CATÁLOGOS Y DATOS
+   ────────────────────────────────────────────────────── */
+function normalizar_categoria_estado(nombre_estado) {
+  const norm = normalizar_texto(nombre_estado);
+  if (norm.includes('aprob') || norm.includes('verif') || norm.includes('public')) return 'aprobado';
+  if (norm.includes('rechaz')) return 'rechazado';
+  return 'pendiente';
+}
+
+function obtener_id_estado_por_categoria(categoria) {
+  const encontrado = datos.estados_publicacion.find(
+    (e) => normalizar_categoria_estado(e.nombre) === categoria
+  );
+  if (encontrado) return encontrado.idEstado;
+
+  const fallback = { pendiente: 1, aprobado: 2, rechazado: 3 };
+  return fallback[categoria] || 1;
+}
+
+function obtener_nombre_rol(idRol) {
+  const encontrado = datos.roles.find((r) => Number(r.idRol) === Number(idRol));
+  if (encontrado && encontrado.nombre) {
+    return encontrado.nombre.charAt(0).toUpperCase() + encontrado.nombre.slice(1);
+  }
+  const nombres = { 1: 'Administrador', 2: 'Vendedor', 3: 'Comprador' };
+  return nombres[Number(idRol)] || `Rol ${idRol}`;
+}
+
+function mapear_inmueble_admin(item) {
+  const categoria_estado = normalizar_categoria_estado(item.estado);
+  const imagenes = Array.isArray(item.imagenes)
+    ? item.imagenes.map((img) => ({
+        idImagen: img.idImagen,
+        url: img.url,
+        portada: Boolean(img.portada),
+      }))
+    : [];
+
+  const foto_principal = item.imagenUrl || imagenes[0]?.url || imagen_placeholder(item.titulo || 'Inmueble');
+  const modo_norm = normalizar_texto(item.modo);
+
+  return {
+    id: item.idInmueble,
+    nombre: item.titulo || `Inmueble #${item.idInmueble}`,
+    descripcion: item.descripcion || 'Sin descripción registrada.',
+    precio: Number(item.precio || 0),
+    precio_formateado: formatear_precio_cop(item.precio || 0),
+    es_arriendo: modo_norm.includes('arriendo'),
+    modo: item.modo ? item.modo.charAt(0).toUpperCase() + item.modo.slice(1) : '--',
+    ciudad: item.ciudad || 'Sin ciudad',
+    localidad: item.localidad || 'Sin localidad',
+    direccion: item.direccion || 'Sin dirección',
+    tipo: item.tipo || 'Inmueble',
+    area: item.metrosCuadrados ?? 0,
+    habitaciones: item.habitaciones ?? 0,
+    banos: item.banos ?? 0,
+    pisos: item.pisos ?? 0,
+    estrato: item.estrato ?? 0,
+    idEstado: item.idEstado,
+    estado_nombre: item.estado || categoria_estado,
+    estado: categoria_estado,
+    fecha: formatear_fecha(item.fechaPublicacion),
+    idUsuario: item.idUsuario,
+    propietario: item.propietario || `Usuario #${item.idUsuario}`,
+    correo_prop: item.correoPropietario || '--',
+    telefono_prop: item.telefonoPropietario || '--',
+    foto: foto_principal,
+    imagenes,
+    amenidades: Array.isArray(item.caracteristicas) ? item.caracteristicas : [],
+  };
+}
+
+function mapear_usuario(u) {
+  return {
+    id: u.idUsuario,
+    nombre: u.nombre || 'Sin nombre',
+    iniciales: obtener_iniciales(u.nombre),
+    correo: u.correo || '--',
+    telefono: u.telefono || '--',
+    idRol: Number(u.idRol),
+    rol_nombre: obtener_nombre_rol(u.idRol),
+    confirmado: Boolean(u.confirmado),
+    fecha_registro: formatear_fecha(u.fechaRegistro),
+  };
+}
+
+async function cargar_datos_panel() {
+  estado.cargando = true;
+  estado.error_carga = null;
+  renderizar_vista_actual();
+
+  try {
+    const [inmueblesResp, estadosResp, usuariosResp, rolesResp] = await Promise.all([
+      fetch_api('/Inmueble/admin'),
+      fetch_api('/EstadoPublicacion').catch(() => ESTADOS_FALLBACK),
+      fetch_api('/Usuario'),
+      fetch_api('/Rol').catch(() => ROLES_FALLBACK),
+    ]);
+
+    datos.estados_publicacion = Array.isArray(estadosResp) && estadosResp.length > 0 ? estadosResp : ESTADOS_FALLBACK;
+    datos.roles = Array.isArray(rolesResp) && rolesResp.length > 0 ? rolesResp : ROLES_FALLBACK;
+    datos.inmuebles = Array.isArray(inmueblesResp) ? inmueblesResp.map(mapear_inmueble_admin) : [];
+    datos.usuarios = Array.isArray(usuariosResp) ? usuariosResp.map(mapear_usuario) : [];
+  } catch (error) {
+    console.error('Error al cargar datos del panel:', error);
+    estado.error_carga = error.message || 'No se pudieron cargar los datos del servidor.';
+    mostrar_notificacion(estado.error_carga, 'error');
+  } finally {
+    estado.cargando = false;
+    renderizar_vista_actual();
+  }
+}
+
+async function recargar_inmuebles() {
+  const inmueblesResp = await fetch_api('/Inmueble/admin');
+  datos.inmuebles = Array.isArray(inmueblesResp) ? inmueblesResp.map(mapear_inmueble_admin) : [];
+}
+
+/* ──────────────────────────────────────────────────────
+   5. CAMBIO DE VISTA ADMIN
    ────────────────────────────────────────────────────── */
 function cambiar_vista_admin(nombre_vista) {
+  if (!nombre_vista) return;
   estado.vista_admin_actual = nombre_vista;
 
-  // Actualizar visibilidad de las vistas
-  document.querySelectorAll(".vista_admin").forEach((vista) => {
-    vista.classList.toggle("vista_admin--activa", vista.id === `vista_${nombre_vista}`);
+  document.querySelectorAll('.vista_admin').forEach((vista) => {
+    vista.classList.toggle('vista_admin--activa', vista.id === `vista_${nombre_vista}`);
   });
 
-  // Actualizar barra lateral
-  document.querySelectorAll(".barra_lateral__item").forEach((item) => {
-    item.classList.toggle("barra_lateral__item--activo", item.dataset.vista === nombre_vista);
+  document.querySelectorAll('.barra_lateral__item').forEach((item) => {
+    const activo = item.dataset.vista === nombre_vista;
+    item.classList.toggle('barra_lateral__item--activo', activo);
+    if (activo) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
   });
 
-  // Actualizar nav inferior móvil
-  document.querySelectorAll(".nav_inferior_movil__item").forEach((item) => {
-    item.classList.toggle("nav_inferior_movil__item--activo", item.dataset.vista === nombre_vista);
+  document.querySelectorAll('.nav_inferior_movil__item').forEach((item) => {
+    item.classList.toggle('nav_inferior_movil__item--activo', item.dataset.vista === nombre_vista);
   });
 
-  // Actualizar encabezado
   actualizar_encabezado_admin(nombre_vista);
+  renderizar_vista_actual();
+}
 
-  // Renderizar según la vista
-  switch (nombre_vista) {
-    case "tablero": renderizar_tablero(); break;
-    case "inmuebles": renderizar_inmuebles(); break;
-    case "reportes": renderizar_reportes(); break;
-    case "usuarios": renderizar_usuarios(); break;
-    case "vendedor_arrendatario": renderizar_vendedor_arrendatario(); break;
+function renderizar_vista_actual() {
+  switch (estado.vista_admin_actual) {
+    case 'tablero':
+      renderizar_tablero();
+      break;
+    case 'inmuebles':
+      renderizar_inmuebles();
+      break;
+    case 'detalle':
+      renderizar_detalle(estado.inmueble_detalle_id);
+      break;
+    case 'usuarios':
+      renderizar_usuarios();
+      break;
   }
 }
 
 function actualizar_encabezado_admin(vista) {
   const titulos = {
-    tablero: "Panel de administración",
-    inmuebles: "Gestión de inmuebles",
-    detalle: "Detalle del inmueble",
-    reportes: "Reportes",
-    usuarios: "Usuarios registrados",
-    vendedor_arrendatario: "Vendedores y Arrendatarios",
+    tablero: 'Panel de administración',
+    inmuebles: 'Gestión de inmuebles',
+    detalle: 'Detalle del inmueble',
+    usuarios: 'Usuarios registrados',
   };
 
-  const el_titulo = document.getElementById("titulo_vista_actual");
-  const el_volver = document.getElementById("boton_volver");
+  const el_titulo = document.getElementById('titulo_vista_actual');
+  const el_volver = document.getElementById('boton_volver');
 
-  if (el_titulo) el_titulo.textContent = titulos[vista] || "";
+  if (el_titulo) el_titulo.textContent = titulos[vista] || 'Panel de administración';
   if (el_volver) {
-    el_volver.style.display = vista === "detalle" ? "flex" : "none";
+    el_volver.style.display = vista === 'detalle' ? 'flex' : 'none';
   }
 }
 
-
 /* ──────────────────────────────────────────────────────
-   5. RENDERIZAR TABLERO
+   6. RENDERIZAR TABLERO
    ────────────────────────────────────────────────────── */
+function actualizar_insignia_pendientes(cantidad) {
+  const insignia = document.getElementById('insignia_pendientes');
+  if (!insignia) return;
+  insignia.textContent = String(cantidad);
+  insignia.hidden = cantidad <= 0;
+}
+
 function renderizar_tablero() {
-  const total_verificadas = inmuebles.filter((i) => i.estado === "verificada").length;
-  const total_pendientes = inmuebles.filter((i) => i.estado === "pendiente").length;
-  const total_rechazadas = inmuebles.filter((i) => i.estado === "rechazada").length;
-  const total_inmuebles = inmuebles.length;
-  const total_reportes = reportes.filter((r) => r.estado === "abierto" || r.estado === "revision").length;
+  const total_aprobadas = datos.inmuebles.filter((i) => i.estado === 'aprobado').length;
+  const total_pendientes = datos.inmuebles.filter((i) => i.estado === 'pendiente').length;
+  const total_rechazadas = datos.inmuebles.filter((i) => i.estado === 'rechazado').length;
+  const total_inmuebles = datos.inmuebles.length;
 
   const el = (id, val) => {
     const node = document.getElementById(id);
-    if (node) node.textContent = val;
+    if (node) node.textContent = String(val);
   };
 
-  el("stat_verificadas", total_verificadas);
-  el("stat_pendientes", total_pendientes);
-  el("stat_rechazadas", total_rechazadas);
-  el("stat_total", total_inmuebles);
-  el("stat_reportes", total_reportes);
+  el('stat_verificadas', total_aprobadas);
+  el('stat_pendientes', total_pendientes);
+  el('stat_rechazadas', total_rechazadas);
+  el('stat_total', total_inmuebles);
+  el('etiqueta_pendientes_tablero', `${total_pendientes} pendiente${total_pendientes === 1 ? '' : 's'}`);
+  actualizar_insignia_pendientes(total_pendientes);
 
-  // Lista de pendientes recientes
-  const contenedor_pendientes = document.getElementById("lista_pendientes_tablero");
-  if (contenedor_pendientes) {
-    const pendientes = inmuebles.filter((i) => i.estado === "pendiente");
-    contenedor_pendientes.innerHTML = pendientes.length
-      ? pendientes.map((i) => `
-        <li class="lista_pendientes__item" onclick="ver_detalle(${i.id})" role="button" tabindex="0">
+  const contenedor_pendientes = document.getElementById('lista_pendientes_tablero');
+  if (!contenedor_pendientes) return;
+
+  if (estado.cargando) {
+    contenedor_pendientes.innerHTML = '<li style="padding:1rem 1.25rem;font-size:0.875rem;color:#9CA3AF;">Cargando inmuebles...</li>';
+    return;
+  }
+
+  if (estado.error_carga) {
+    contenedor_pendientes.innerHTML = `<li style="padding:1rem 1.25rem;font-size:0.875rem;color:#991B1B;">${escapar_html(estado.error_carga)}</li>`;
+    return;
+  }
+
+  const pendientes = datos.inmuebles.filter((i) => i.estado === 'pendiente');
+  contenedor_pendientes.innerHTML = pendientes.length
+    ? pendientes
+        .map(
+          (i) => `
+        <li class="lista_pendientes__item" data-ver-inmueble="${i.id}" role="button" tabindex="0">
           <div class="lista_pendientes__foto">
-            <img src="${i.foto}" alt="${i.nombre}" loading="lazy" />
+            <img src="${escapar_html(i.foto)}" alt="${escapar_html(i.nombre)}" loading="lazy" />
           </div>
           <div class="lista_pendientes__info">
-            <p class="lista_pendientes__nombre">${i.nombre}</p>
-            <p class="lista_pendientes__meta">${i.ciudad} · ${i.tipo}</p>
+            <p class="lista_pendientes__nombre">${escapar_html(i.nombre)}</p>
+            <p class="lista_pendientes__meta">${escapar_html(i.ciudad)} · ${escapar_html(i.tipo)} · ${escapar_html(i.propietario)}</p>
           </div>
-          <span class="lista_pendientes__fecha">${i.fecha}</span>
+          <span class="lista_pendientes__fecha">${escapar_html(i.fecha)}</span>
         </li>
-      `).join("")
-      : '<li style="padding:1rem 1.25rem;font-size:0.875rem;color:#9CA3AF;">Sin inmuebles pendientes</li>';
-  }
+      `
+        )
+        .join('')
+    : '<li style="padding:1rem 1.25rem;font-size:0.875rem;color:#9CA3AF;">Sin inmuebles pendientes de revisión</li>';
 }
 
-
 /* ──────────────────────────────────────────────────────
-   6. RENDERIZAR INMUEBLES
+   7. RENDERIZAR INMUEBLES
    ────────────────────────────────────────────────────── */
 function renderizar_inmuebles() {
   const filtrados = filtrar_inmuebles_lista();
-
   renderizar_tabla_inmuebles(filtrados);
   renderizar_cards_inmuebles(filtrados);
 }
 
 function filtrar_inmuebles_lista() {
-  return inmuebles.filter((i) => {
-    const coincide_filtro = estado.filtro_inmuebles === "todos" || i.estado === estado.filtro_inmuebles;
-    const termino = estado.busqueda_inmuebles.toLowerCase();
-    const coincide_busqueda = !termino ||
-      i.nombre.toLowerCase().includes(termino) ||
-      i.ciudad.toLowerCase().includes(termino) ||
-      i.propietario.toLowerCase().includes(termino);
+  const termino = normalizar_texto(estado.busqueda_inmuebles);
+  return datos.inmuebles.filter((i) => {
+    const coincide_filtro = estado.filtro_inmuebles === 'todos' || i.estado === estado.filtro_inmuebles;
+    const coincide_busqueda =
+      !termino ||
+      normalizar_texto(i.nombre).includes(termino) ||
+      normalizar_texto(i.ciudad).includes(termino) ||
+      normalizar_texto(i.localidad).includes(termino) ||
+      normalizar_texto(i.propietario).includes(termino) ||
+      normalizar_texto(i.correo_prop).includes(termino);
     return coincide_filtro && coincide_busqueda;
   });
 }
 
 function renderizar_tabla_inmuebles(lista) {
-  const tbody = document.getElementById("cuerpo_tabla_inmuebles");
+  const tbody = document.getElementById('cuerpo_tabla_inmuebles');
   if (!tbody) return;
 
-  tbody.innerHTML = lista.map((i) => {
-    const cfg = config_estado_inmueble[i.estado] || {};
-    return `
+  if (estado.cargando) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Cargando inmuebles...</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML =
+    lista
+      .map((i) => {
+        const cfg = config_estado_inmueble[i.estado] || config_estado_inmueble.pendiente;
+        return `
       <tr>
         <td>
           <div class="celda_inmueble">
             <div class="celda_inmueble__foto">
-              <img src="${i.foto}" alt="${i.nombre}" loading="lazy" />
+              <img src="${escapar_html(i.foto)}" alt="${escapar_html(i.nombre)}" loading="lazy" />
             </div>
             <div>
-              <p class="celda_inmueble__nombre">${i.nombre}</p>
-              <p class="celda_inmueble__ubicacion">${i.ciudad} · ${i.tipo}</p>
+              <p class="celda_inmueble__nombre">${escapar_html(i.nombre)}</p>
+              <p class="celda_inmueble__ubicacion">${escapar_html(i.ciudad)} · ${escapar_html(i.tipo)}</p>
             </div>
           </div>
         </td>
         <td>
-          <p>${i.propietario}</p>
-          <p class="celda_meta">${i.correo_prop}</p>
+          <p>${escapar_html(i.propietario)}</p>
+          <p class="celda_meta">${escapar_html(i.correo_prop)}</p>
         </td>
-        <td class="celda_precio">${i.precio}<br><span class="celda_meta">/mes</span></td>
+        <td class="celda_precio">${escapar_html(i.precio_formateado)}${i.es_arriendo ? '<br><span class="celda_meta">/mes</span>' : `<br><span class="celda_meta">${escapar_html(i.modo)}</span>`}</td>
         <td>
           <span class="pildora_estado ${cfg.clase}">
             <span class="pildora_estado__punto" style="background-color:${cfg.color_punto}"></span>
             ${cfg.texto}
           </span>
         </td>
-        <td class="celda_meta">${i.fecha}</td>
+        <td class="celda_meta">${escapar_html(i.fecha)}</td>
         <td>
           <div class="celda_acciones">
-            <button class="boton_accion boton_accion--ver" onclick="ver_detalle(${i.id})" title="Ver detalle" aria-label="Ver inmueble ${i.nombre}">
+            <button type="button" class="boton_accion boton_accion--ver" data-ver-inmueble="${i.id}" title="Ver detalle" aria-label="Ver inmueble ${escapar_html(i.nombre)}">
               <img src="../assets/iconos/documento.svg" alt="" />
             </button>
-            <button class="boton_accion boton_accion--editar" onclick="editar_inmueble(${i.id})" title="Editar" aria-label="Editar inmueble ${i.nombre}">
-              <img src="../assets/iconos/regla.svg" alt="" />
-            </button>
-            <button class="boton_accion boton_accion--eliminar" onclick="confirmar_eliminar_inmueble(${i.id})" title="Eliminar" aria-label="Eliminar inmueble ${i.nombre}">
+            <button type="button" class="boton_accion boton_accion--eliminar" data-eliminar-inmueble="${i.id}" title="Eliminar" aria-label="Eliminar inmueble ${escapar_html(i.nombre)}">
               <img src="../assets/iconos/cerrar.svg" alt="" />
             </button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin resultados</td></tr>`;
+      })
+      .join('') || '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin resultados</td></tr>';
 }
 
 function renderizar_cards_inmuebles(lista) {
-  const contenedor = document.getElementById("cards_inmuebles_movil");
+  const contenedor = document.getElementById('cards_inmuebles_movil');
   if (!contenedor) return;
 
-  contenedor.innerHTML = lista.map((i) => {
-    const cfg = config_estado_inmueble[i.estado] || {};
-    return `
+  if (estado.cargando) {
+    contenedor.innerHTML = '<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Cargando inmuebles...</p>';
+    return;
+  }
+
+  contenedor.innerHTML =
+    lista
+      .map((i) => {
+        const cfg = config_estado_inmueble[i.estado] || config_estado_inmueble.pendiente;
+        return `
       <article class="card_movil">
         <div class="card_movil__cabecera">
           <div class="card_movil__foto">
-            <img src="${i.foto}" alt="${i.nombre}" loading="lazy" />
+            <img src="${escapar_html(i.foto)}" alt="${escapar_html(i.nombre)}" loading="lazy" />
           </div>
           <div>
-            <p class="card_movil__nombre">${i.nombre}</p>
-            <p class="card_movil__sub">${i.ciudad} · ${i.tipo}</p>
+            <p class="card_movil__nombre">${escapar_html(i.nombre)}</p>
+            <p class="card_movil__sub">${escapar_html(i.ciudad)} · ${escapar_html(i.tipo)}</p>
           </div>
         </div>
         <div class="card_movil__fila">
@@ -348,91 +601,94 @@ function renderizar_cards_inmuebles(lista) {
         </div>
         <div class="card_movil__fila">
           <span class="card_movil__fila_label">Precio</span>
-          <span class="card_movil__precio">${i.precio}/mes</span>
+          <span class="card_movil__precio">${escapar_html(i.precio_formateado)}${i.es_arriendo ? '/mes' : ''}</span>
         </div>
         <div class="card_movil__fila">
           <span class="card_movil__fila_label">Propietario</span>
-          <span>${i.propietario}</span>
+          <span>${escapar_html(i.propietario)}</span>
         </div>
-        <div class="card_movil__acciones">
-          <button class="card_movil__boton card_movil__boton--ver" onclick="ver_detalle(${i.id})">
+        <div class="card_movil__acciones card_movil__acciones--dos">
+          <button type="button" class="card_movil__boton card_movil__boton--ver" data-ver-inmueble="${i.id}">
             <img src="../assets/iconos/documento.svg" alt="" /> Ver
           </button>
-          <button class="card_movil__boton card_movil__boton--editar" onclick="editar_inmueble(${i.id})">
-            <img src="../assets/iconos/regla.svg" alt="" /> Editar
-          </button>
-          <button class="card_movil__boton card_movil__boton--eliminar" onclick="confirmar_eliminar_inmueble(${i.id})">
+          <button type="button" class="card_movil__boton card_movil__boton--eliminar" data-eliminar-inmueble="${i.id}">
             <img src="../assets/iconos/cerrar.svg" alt="" /> Eliminar
           </button>
         </div>
       </article>
     `;
-  }).join("") || `<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin resultados</p>`;
+      })
+      .join('') || '<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin resultados</p>';
 }
 
 function aplicar_filtro_estado(filtro, boton) {
   estado.filtro_inmuebles = filtro;
-  document.querySelectorAll(".boton_filtro").forEach((btn) => {
-    btn.classList.remove("boton_filtro--activo");
+  document.querySelectorAll('#vista_inmuebles .boton_filtro').forEach((btn) => {
+    btn.classList.remove('boton_filtro--activo');
   });
-  boton.classList.add("boton_filtro--activo");
+  if (boton) boton.classList.add('boton_filtro--activo');
   renderizar_inmuebles();
 }
 
 function filtrar_inmuebles() {
-  const input = document.getElementById("buscador_inmuebles");
+  const input = document.getElementById('buscador_inmuebles');
   if (input) {
     estado.busqueda_inmuebles = input.value;
     renderizar_inmuebles();
   }
 }
 
-
 /* ──────────────────────────────────────────────────────
-   7. VER DETALLE DE INMUEBLE
+   8. DETALLE DE INMUEBLE, ESTADO, IMÁGENES Y ELIMINACIÓN
    ────────────────────────────────────────────────────── */
 function ver_detalle(inmueble_id) {
-  estado.inmueble_detalle_id = inmueble_id;
-  renderizar_detalle(inmueble_id);
-  cambiar_vista_admin("detalle");
+  estado.inmueble_detalle_id = Number(inmueble_id);
+  estado.formulario_foto_abierto = false;
+  cambiar_vista_admin('detalle');
 }
 
 function volver_a_listado() {
-  cambiar_vista_admin("inmuebles");
+  estado.formulario_foto_abierto = false;
+  cambiar_vista_admin('inmuebles');
 }
 
 function renderizar_detalle(inmueble_id) {
-  const inmueble = inmuebles.find((i) => i.id === inmueble_id);
-  if (!inmueble) return;
+  const contenedor = document.getElementById('contenido_detalle');
+  if (!contenedor) return;
 
-  const vista = document.getElementById("vista_detalle");
-  if (!vista) return;
+  const inmueble = datos.inmuebles.find((i) => i.id === Number(inmueble_id));
+  if (!inmueble) {
+    contenedor.innerHTML = '<div class="panel_blanco"><div class="panel_blanco__cuerpo"><p style="color:#6B7280;font-size:0.875rem;">No se encontró el inmueble seleccionado.</p></div></div>';
+    return;
+  }
 
-  const cfg = config_estado_inmueble[inmueble.estado] || {};
+  const cfg = config_estado_inmueble[inmueble.estado] || config_estado_inmueble.pendiente;
 
-  vista.innerHTML = `
+  contenedor.innerHTML = `
     <!-- Estado y acciones -->
     <div class="panel_detalle_estado">
       <div class="panel_detalle_estado__fila">
-        <span class="pildora_estado ${cfg.clase}" style="font-size:0.875rem;padding:0.375rem 0.875rem;">
-          <span class="pildora_estado__punto" style="background-color:${cfg.color_punto}"></span>
-          ${cfg.texto}
-        </span>
+        <div>
+          <h2 style="font-family:var(--fuente_titulo);font-size:1.25rem;margin-bottom:0.35rem;color:var(--color_gris_oscuro);">${escapar_html(inmueble.nombre)}</h2>
+          <span class="pildora_estado ${cfg.clase}" style="font-size:0.875rem;padding:0.375rem 0.875rem;">
+            <span class="pildora_estado__punto" style="background-color:${cfg.color_punto}"></span>
+            ${cfg.texto}
+          </span>
+        </div>
         <div class="panel_detalle_estado__acciones">
-          <button class="boton_accion_detalle boton_accion_detalle--verificar" onclick="cambiar_estado_inmueble(${inmueble_id},'verificada')">
-            <img src="../assets/iconos/verificado.svg" alt="" /> Verificar
+          <button type="button" class="boton_accion_detalle boton_accion_detalle--verificar" data-cambiar-estado="${inmueble.id}" data-nuevo-estado="aprobado" ${inmueble.estado === 'aprobado' ? 'disabled' : ''}>
+            <img src="../assets/iconos/verificado.svg" alt="" /> Aprobar
           </button>
-          <button class="boton_accion_detalle boton_accion_detalle--rechazar" onclick="cambiar_estado_inmueble(${inmueble_id},'rechazada')">
+          <button type="button" class="boton_accion_detalle boton_accion_detalle--pendiente" data-cambiar-estado="${inmueble.id}" data-nuevo-estado="pendiente" ${inmueble.estado === 'pendiente' ? 'disabled' : ''}>
+            <img src="../assets/iconos/reloj.svg" alt="" /> Pendiente
+          </button>
+          <button type="button" class="boton_accion_detalle boton_accion_detalle--rechazar" data-cambiar-estado="${inmueble.id}" data-nuevo-estado="rechazado" ${inmueble.estado === 'rechazado' ? 'disabled' : ''}>
             <img src="../assets/iconos/cerrar.svg" alt="" /> Rechazar
           </button>
-          <button class="boton_accion_detalle boton_accion_detalle--eliminar" onclick="confirmar_eliminar_inmueble(${inmueble_id})">
+          <button type="button" class="boton_accion_detalle boton_accion_detalle--eliminar" data-eliminar-inmueble="${inmueble.id}">
             <img src="../assets/iconos/cerrar.svg" alt="" /> Eliminar
           </button>
         </div>
-      </div>
-      <div class="nota_admin">
-        <p class="nota_admin__etiqueta">Nota del administrador</p>
-        <textarea class="nota_admin__textarea" rows="2" placeholder="Escribe una nota sobre este inmueble..." id="nota_admin_${inmueble_id}"></textarea>
       </div>
     </div>
 
@@ -445,35 +701,51 @@ function renderizar_detalle(inmueble_id) {
         <!-- Fotos -->
         <div class="panel_blanco">
           <div class="panel_blanco__encabezado">
-            <h3 class="panel_blanco__titulo">Galería de fotos</h3>
-            <button class="boton_agregar_foto">+ Agregar</button>
+            <h3 class="panel_blanco__titulo">Galería de fotos (${inmueble.imagenes.length})</h3>
+            <button type="button" id="boton_toggle_agregar_foto" class="boton_agregar_foto">+ Agregar</button>
           </div>
           <div class="panel_blanco__cuerpo">
-            <div class="galeria_admin">
-              ${inmueble.fotos.map((foto, idx) => `
-                <div class="galeria_admin__item">
-                  <img src="${foto}" alt="Foto ${idx + 1}" class="galeria_admin__imagen" loading="lazy" />
-                  ${idx === 0 ? '<span class="galeria_admin__etiqueta">Principal</span>' : ""}
-                  <div class="galeria_admin__superposicion">
-                    <button class="galeria_admin__boton" title="Eliminar foto">
-                      <img src="../assets/iconos/cerrar.svg" alt="Eliminar" />
-                    </button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
+            <form id="formulario_agregar_foto" class="formulario_agregar_foto ${estado.formulario_foto_abierto ? '' : 'menu_usuario_admin--oculto'}">
+              <input type="url" id="input_url_nueva_foto" placeholder="https://ejemplo.com/imagen.jpg" required />
+              <button type="submit" class="boton_primario" style="flex:0 0 auto;">Guardar foto</button>
+            </form>
+            ${
+              inmueble.imagenes.length > 0
+                ? `<div class="galeria_admin">
+                    ${inmueble.imagenes
+                      .map(
+                        (foto, idx) => `
+                      <div class="galeria_admin__item">
+                        <img src="${escapar_html(foto.url)}" alt="Foto ${idx + 1}" class="galeria_admin__imagen" loading="lazy" />
+                        ${foto.portada || idx === 0 ? '<span class="galeria_admin__etiqueta">Principal</span>' : ''}
+                        <div class="galeria_admin__superposicion">
+                          <button type="button" class="galeria_admin__boton" data-eliminar-imagen="${foto.idImagen}" title="Eliminar foto" aria-label="Eliminar foto ${idx + 1}">
+                            <img src="../assets/iconos/cerrar.svg" alt="Eliminar" />
+                          </button>
+                        </div>
+                      </div>
+                    `
+                      )
+                      .join('')}
+                  </div>`
+                : '<p style="font-size:0.875rem;color:#9CA3AF;">Este inmueble aún no tiene imágenes registradas.</p>'
+            }
           </div>
         </div>
 
         <!-- Descripción -->
         <div class="panel_blanco">
           <div class="panel_blanco__encabezado">
-            <h3 class="panel_blanco__titulo">Descripción</h3>
+            <h3 class="panel_blanco__titulo">Descripción y características</h3>
           </div>
           <div class="panel_blanco__cuerpo">
-            <p style="font-size:0.875rem;line-height:1.7;color:#4B5563;">${inmueble.descripcion}</p>
+            <p style="font-size:0.875rem;line-height:1.7;color:#4B5563;">${escapar_html(inmueble.descripcion)}</p>
             <div class="grupo_chips_amenidad">
-              ${inmueble.amenidades.map((a) => `<span class="chip_amenidad_detalle">${a}</span>`).join("")}
+              ${
+                inmueble.amenidades.length > 0
+                  ? inmueble.amenidades.map((a) => `<span class="chip_amenidad_detalle">${escapar_html(a)}</span>`).join('')
+                  : '<span style="font-size:0.8rem;color:#9CA3AF;">Sin características asociadas</span>'
+              }
             </div>
           </div>
         </div>
@@ -492,22 +764,22 @@ function renderizar_detalle(inmueble_id) {
               <div class="lista_detalles__item">
                 <img src="../assets/iconos/mapa.svg" alt="" class="lista_detalles__icono" />
                 <div>
-                  <p class="lista_detalles__etiqueta">Ciudad</p>
-                  <p class="lista_detalles__valor">${inmueble.ciudad}</p>
+                  <p class="lista_detalles__etiqueta">Ciudad / Localidad</p>
+                  <p class="lista_detalles__valor">${escapar_html(inmueble.ciudad)} · ${escapar_html(inmueble.localidad)}</p>
                 </div>
               </div>
               <div class="lista_detalles__item">
                 <img src="../assets/iconos/mapa.svg" alt="" class="lista_detalles__icono" />
                 <div>
                   <p class="lista_detalles__etiqueta">Dirección</p>
-                  <p class="lista_detalles__valor">${inmueble.direccion}</p>
+                  <p class="lista_detalles__valor">${escapar_html(inmueble.direccion)}</p>
                 </div>
               </div>
               <div class="lista_detalles__item">
                 <img src="../assets/iconos/edificio.svg" alt="" class="lista_detalles__icono" />
                 <div>
-                  <p class="lista_detalles__etiqueta">Tipo</p>
-                  <p class="lista_detalles__valor">${inmueble.tipo}</p>
+                  <p class="lista_detalles__etiqueta">Tipo y modalidad</p>
+                  <p class="lista_detalles__valor">${escapar_html(inmueble.tipo)} · ${escapar_html(inmueble.modo)}</p>
                 </div>
               </div>
               <div class="lista_detalles__item">
@@ -520,23 +792,33 @@ function renderizar_detalle(inmueble_id) {
               <div class="lista_detalles__item">
                 <img src="../assets/iconos/dinero.svg" alt="" class="lista_detalles__icono" />
                 <div>
-                  <p class="lista_detalles__etiqueta">Precio/mes</p>
-                  <p class="lista_detalles__valor">${inmueble.precio}</p>
+                  <p class="lista_detalles__etiqueta">${inmueble.es_arriendo ? 'Precio/mes' : 'Precio'}</p>
+                  <p class="lista_detalles__valor">${escapar_html(inmueble.precio_formateado)}</p>
                 </div>
               </div>
-              ${inmueble.habitaciones > 0 ? `
-              <div class="lista_detalles__item">
-                <img src="../assets/iconos/casa.svg" alt="" class="lista_detalles__icono" />
-                <div>
-                  <p class="lista_detalles__etiqueta">Habitaciones</p>
-                  <p class="lista_detalles__valor">${inmueble.habitaciones}</p>
-                </div>
-              </div>` : ""}
+              ${
+                inmueble.habitaciones > 0
+                  ? `<div class="lista_detalles__item">
+                      <img src="../assets/iconos/casa.svg" alt="" class="lista_detalles__icono" />
+                      <div>
+                        <p class="lista_detalles__etiqueta">Habitaciones</p>
+                        <p class="lista_detalles__valor">${inmueble.habitaciones}</p>
+                      </div>
+                    </div>`
+                  : ''
+              }
               <div class="lista_detalles__item">
                 <img src="../assets/iconos/info.svg" alt="" class="lista_detalles__icono" />
                 <div>
-                  <p class="lista_detalles__etiqueta">Baños</p>
-                  <p class="lista_detalles__valor">${inmueble.banos}</p>
+                  <p class="lista_detalles__etiqueta">Baños / Pisos / Estrato</p>
+                  <p class="lista_detalles__valor">${inmueble.banos} baños · ${inmueble.pisos} piso(s) · Estrato ${inmueble.estrato}</p>
+                </div>
+              </div>
+              <div class="lista_detalles__item">
+                <img src="../assets/iconos/reloj.svg" alt="" class="lista_detalles__icono" />
+                <div>
+                  <p class="lista_detalles__etiqueta">Fecha de publicación</p>
+                  <p class="lista_detalles__valor">${escapar_html(inmueble.fecha)}</p>
                 </div>
               </div>
             </div>
@@ -550,20 +832,20 @@ function renderizar_detalle(inmueble_id) {
           </div>
           <div class="panel_blanco__cuerpo">
             <div class="info_propietario">
-              <div class="info_propietario__avatar">${inmueble.propietario.split(" ").map((p) => p[0]).join("").slice(0, 2)}</div>
+              <div class="info_propietario__avatar">${escapar_html(obtener_iniciales(inmueble.propietario))}</div>
               <div>
-                <p class="info_propietario__nombre">${inmueble.propietario}</p>
-                <p class="info_propietario__cargo">Propietario</p>
+                <p class="info_propietario__nombre">${escapar_html(inmueble.propietario)}</p>
+                <p class="info_propietario__cargo">Propietario registrado</p>
               </div>
             </div>
             <div class="info_propietario__contacto">
               <div class="info_propietario__linea">
                 <img src="../assets/iconos/correo.svg" alt="" />
-                <span>${inmueble.correo_prop}</span>
+                <span>${escapar_html(inmueble.correo_prop)}</span>
               </div>
               <div class="info_propietario__linea">
                 <img src="../assets/iconos/telefono.svg" alt="" />
-                <span>${inmueble.telefono_prop}</span>
+                <span>${escapar_html(inmueble.telefono_prop)}</span>
               </div>
             </div>
           </div>
@@ -571,131 +853,124 @@ function renderizar_detalle(inmueble_id) {
       </div>
     </div>
   `;
+
+  const btn_toggle_foto = document.getElementById('boton_toggle_agregar_foto');
+  if (btn_toggle_foto) {
+    btn_toggle_foto.addEventListener('click', () => {
+      estado.formulario_foto_abierto = !estado.formulario_foto_abierto;
+      const form = document.getElementById('formulario_agregar_foto');
+      if (form) form.classList.toggle('menu_usuario_admin--oculto', !estado.formulario_foto_abierto);
+    });
+  }
+
+  const form_foto = document.getElementById('formulario_agregar_foto');
+  if (form_foto) {
+    form_foto.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await agregar_imagen_inmueble(inmueble.id);
+    });
+  }
 }
 
-function cambiar_estado_inmueble(inmueble_id, nuevo_estado) {
-  const idx = inmuebles.findIndex((i) => i.id === inmueble_id);
-  if (idx !== -1) {
-    inmuebles[idx].estado = nuevo_estado;
+async function cambiar_estado_inmueble(inmueble_id, categoria_estado) {
+  const idEstado = obtener_id_estado_por_categoria(categoria_estado);
+  try {
+    await fetch_api(`/Inmueble/${inmueble_id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ idEstado }),
+    });
+
+    await recargar_inmuebles();
+    renderizar_tablero();
+    renderizar_detalle(inmueble_id);
+    mostrar_notificacion(`Estado actualizado a "${config_estado_inmueble[categoria_estado]?.texto || categoria_estado}".`, 'exito');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'No se pudo actualizar el estado del inmueble.', 'error');
+  }
+}
+
+async function agregar_imagen_inmueble(inmueble_id) {
+  const input = document.getElementById('input_url_nueva_foto');
+  const url = input?.value?.trim();
+  if (!url) return;
+
+  const inmueble = datos.inmuebles.find((i) => i.id === Number(inmueble_id));
+  const es_portada = !inmueble || inmueble.imagenes.length === 0;
+
+  try {
+    await fetch_api('/Imagen', {
+      method: 'POST',
+      body: JSON.stringify({
+        url,
+        portada: es_portada,
+        idInmueble: Number(inmueble_id),
+      }),
+    });
+
+    estado.formulario_foto_abierto = false;
+    await recargar_inmuebles();
     renderizar_detalle(inmueble_id);
     renderizar_tablero();
+    mostrar_notificacion('Imagen agregada correctamente.', 'exito');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'No se pudo agregar la imagen.', 'error');
   }
 }
 
-function editar_inmueble(inmueble_id) {
-  ver_detalle(inmueble_id);
-}
-
-function confirmar_eliminar_inmueble(inmueble_id) {
-  const inmueble = inmuebles.find((i) => i.id === inmueble_id);
-  if (!inmueble) return;
-  if (confirm(`¿Eliminar "${inmueble.nombre}"? Esta acción no se puede deshacer.`)) {
-    const idx = inmuebles.findIndex((i) => i.id === inmueble_id);
-    if (idx !== -1) inmuebles.splice(idx, 1);
-    cambiar_vista_admin("inmuebles");
-  }
-}
-
-
-/* ──────────────────────────────────────────────────────
-   8. RENDERIZAR REPORTES
-   ────────────────────────────────────────────────────── */
-function renderizar_reportes() {
-  actualizar_resumen_reportes();
-  renderizar_lista_reportes();
-}
-
-function actualizar_resumen_reportes() {
-  const conteos = { abierto: 0, revision: 0, resuelto: 0, descartado: 0 };
-  reportes.forEach((r) => { if (conteos[r.estado] !== undefined) conteos[r.estado]++; });
-
-  const el = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = val; };
-  el("cnt_abierto", conteos.abierto);
-  el("cnt_revision", conteos.revision);
-  el("cnt_resuelto", conteos.resuelto);
-  el("cnt_descartado", conteos.descartado);
-}
-
-function renderizar_lista_reportes() {
-  const contenedor = document.getElementById("lista_reportes");
-  if (!contenedor) return;
-
-  const filtrados = reportes.filter((r) => {
-    return estado.filtro_reportes === "todos" || r.estado === estado.filtro_reportes;
+async function eliminar_imagen_inmueble(idImagen) {
+  const confirmado = await confirmar_accion_admin({
+    titulo: 'Eliminar fotografía',
+    mensaje: '¿Eliminar esta fotografía del inmueble?',
+    subtexto: 'La imagen dejará de mostrarse en la publicación.',
+    texto_confirmar: 'Eliminar foto',
   });
+  if (!confirmado) return;
 
-  contenedor.innerHTML = filtrados.map((r) => {
-    const cfg = config_estado_reporte[r.estado] || {};
-    const estados_botones = ["abierto", "revision", "resuelto", "descartado"];
-    return `
-      <article class="tarjeta_reporte ${r.expandido ? 'tarjeta_reporte--expandida' : ''}" id="reporte_${r.id}">
-        <div class="tarjeta_reporte__cabecera" onclick="alternar_reporte(${r.id})" role="button" tabindex="0" aria-expanded="${r.expandido}">
-          <div class="tarjeta_reporte__icono_tipo">
-            <img src="../assets/iconos/alerta.svg" alt="" />
-          </div>
-          <div class="tarjeta_reporte__info">
-            <p class="tarjeta_reporte__tipo">${r.tipo}</p>
-            <p class="tarjeta_reporte__meta">${r.inmueble} · Reportado por ${r.reportante}</p>
-          </div>
-          <span class="pildora_estado ${cfg.clase}">
-            <span class="pildora_estado__punto" style="background-color:${cfg.color_punto}"></span>
-            ${cfg.texto}
-          </span>
-          <span class="tarjeta_reporte__fecha">${r.fecha}</span>
-        </div>
-        <div class="tarjeta_reporte__cuerpo ${r.expandido ? 'tarjeta_reporte__cuerpo--visible' : ''}">
-          <div class="cuadricula_reporte">
-            <div>
-              <div class="bloque_descripcion">
-                <p class="bloque_descripcion__etiqueta">Descripción del reporte</p>
-                <p class="bloque_descripcion__texto">${r.descripcion}</p>
-              </div>
-              ${r.evidencia ? `
-              <div class="evidencia_foto" style="margin-top:0.75rem;">
-                <img src="${r.evidencia}" alt="Evidencia" loading="lazy" />
-              </div>` : ""}
-            </div>
-            <div class="panel_acciones_reporte">
-              <div class="bloque_reportante">
-                <p class="bloque_reportante__nombre">${r.reportante}</p>
-                <p class="bloque_reportante__correo">${r.correo_rep}</p>
-              </div>
-              <div class="botones_estado_reporte">
-                ${estados_botones.map((est) => {
-      const c = config_estado_reporte[est];
-      return `<button class="boton_estado_reporte boton_estado_reporte--${est} ${r.estado === est ? 'boton_estado_reporte--activo' : ''}" onclick="cambiar_estado_reporte(${r.id},'${est}')">${c.texto}</button>`;
-    }).join("")}
-              </div>
-              <button class="boton_ver_inmueble" onclick="ver_detalle(${r.inmueble_id})">
-                <img src="../assets/iconos/edificio.svg" alt="" /> Ver inmueble
-              </button>
-            </div>
-          </div>
-        </div>
-      </article>
-    `;
-  }).join("") || `<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin reportes para el filtro seleccionado.</p>`;
-}
-
-function alternar_reporte(reporte_id) {
-  const idx = reportes.findIndex((r) => r.id === reporte_id);
-  if (idx !== -1) {
-    reportes[idx].expandido = !reportes[idx].expandido;
-    renderizar_lista_reportes();
+  try {
+    await fetch_api(`/Imagen/${idImagen}`, { method: 'DELETE' });
+    await recargar_inmuebles();
+    renderizar_detalle(estado.inmueble_detalle_id);
+    renderizar_tablero();
+    mostrar_notificacion('Imagen eliminada.', 'exito');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'No se pudo eliminar la imagen.', 'error');
   }
 }
 
-function cambiar_estado_reporte(reporte_id, nuevo_estado) {
-  const idx = reportes.findIndex((r) => r.id === reporte_id);
-  if (idx !== -1) {
-    reportes[idx].estado = nuevo_estado;
-    renderizar_reportes();
+async function confirmar_eliminar_inmueble(inmueble_id) {
+  const inmueble = datos.inmuebles.find((i) => i.id === Number(inmueble_id));
+  if (!inmueble) return;
+
+  const confirmado = await confirmar_accion_admin({
+    titulo: 'Eliminar inmueble',
+    mensaje: `¿Eliminar "${inmueble.nombre}"?`,
+    subtexto: 'Esta acción eliminará el inmueble y sus datos asociados de forma permanente.',
+    texto_confirmar: 'Eliminar',
+  });
+  if (!confirmado) return;
+
+  try {
+    await fetch_api(`/Inmueble/${inmueble.id}`, { method: 'DELETE' });
+    await recargar_inmuebles();
+    mostrar_notificacion('Inmueble eliminado correctamente.', 'exito');
+
+    if (estado.vista_admin_actual === 'detalle') {
+      cambiar_vista_admin('inmuebles');
+    } else {
+      renderizar_tablero();
+      renderizar_inmuebles();
+    }
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'No se pudo eliminar el inmueble.', 'error');
   }
 }
-
 
 /* ──────────────────────────────────────────────────────
-   9. RENDERIZAR USUARIOS
+   9. RENDERIZAR Y GESTIONAR USUARIOS
    ────────────────────────────────────────────────────── */
 function renderizar_usuarios() {
   const filtrados = filtrar_usuarios_lista();
@@ -703,432 +978,641 @@ function renderizar_usuarios() {
   renderizar_cards_usuarios(filtrados);
 }
 
-function filtrar_usuarios() {
-  return usuarios.filter((u) => {
-    const coincide_filtro = estado.filtro_usuarios === "todos" || u.tipo === estado.filtro_usuarios;
-    const termino = estado.busqueda_usuarios.toLowerCase();
-    const coincide_busqueda = !termino ||
-      u.nombre.toLowerCase().includes(termino) ||
-      u.correo.toLowerCase().includes(termino);
+function filtrar_usuarios_lista() {
+  const termino = normalizar_texto(estado.busqueda_usuarios);
+  return datos.usuarios.filter((u) => {
+    const coincide_filtro = estado.filtro_usuarios === 'todos' || String(u.idRol) === String(estado.filtro_usuarios);
+    const coincide_busqueda =
+      !termino ||
+      normalizar_texto(u.nombre).includes(termino) ||
+      normalizar_texto(u.correo).includes(termino) ||
+      normalizar_texto(u.telefono).includes(termino);
     return coincide_filtro && coincide_busqueda;
   });
 }
 
+function obtener_estilo_rol(idRol) {
+  if (idRol === 1) return { clase: 'pildora_estado--administrador', color: '#7C3AED' };
+  if (idRol === 2) return { clase: 'pildora_estado--propietario', color: '#2C2C2C' };
+  return { clase: 'pildora_estado--comprador', color: '#C9A84C' };
+}
+
 function renderizar_tabla_usuarios(lista) {
-  const tbody = document.getElementById("cuerpo_tabla_usuarios");
+  const tbody = document.getElementById('cuerpo_tabla_usuarios');
   if (!tbody) return;
 
-  const req_keys = Object.keys(config_req);
+  if (estado.cargando) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Cargando usuarios...</td></tr>';
+    return;
+  }
 
-  tbody.innerHTML = lista.map((u) => {
-    const tipo_cfg = u.tipo === "propietario"
-      ? { clase: "pildora_estado--propietario", texto: "Propietario" }
-      : { clase: "pildora_estado--comprador", texto: "Comprador" };
+  const idActual = estado.usuario_actual?.idUsuario;
 
-    const cedula_formato = `${u.tipo_documento || 'cc'} ${u.numero_documento || 'No registrada'}`;
-
-    return `
+  tbody.innerHTML =
+    lista
+      .map((u) => {
+        const rol_estilo = obtener_estilo_rol(u.idRol);
+        const es_actual = idActual === u.id;
+        return `
       <tr>
         <td>
           <div class="celda_usuario">
-            <div class="celda_usuario__avatar">${u.iniciales}</div>
+            <div class="celda_usuario__avatar">${escapar_html(u.iniciales)}</div>
             <div>
-              <p class="celda_usuario__nombre">${u.nombre}</p>
-              <p class="celda_usuario__correo">${u.correo}</p>
+              <p class="celda_usuario__nombre">${escapar_html(u.nombre)}</p>
+              <p class="celda_usuario__correo">${escapar_html(u.correo)}</p>
             </div>
           </div>
         </td>
         <td>
-          <span class="pildora_estado ${tipo_cfg.clase}">
-            <span class="pildora_estado__punto" style="background-color:${u.tipo === "propietario" ? "#2C2C2C" : "#C9A84C"}"></span>
-            ${tipo_cfg.texto}
+          <span class="pildora_estado ${rol_estilo.clase}">
+            <span class="pildora_estado__punto" style="background-color:${rol_estilo.color}"></span>
+            ${escapar_html(u.rol_nombre)}
           </span>
         </td>
-        <td class="celda_meta">${cedula_formato}</td>
-        <td class="celda_meta">${u.correo}</td>
-        <td class="celda_meta">${u.telefono || '--'}</td>
+        <td class="celda_meta">${escapar_html(u.telefono)}</td>
+        <td>
+          <span class="pildora_estado ${u.confirmado ? 'pildora_estado--verificada' : 'pildora_estado--pendiente'}">
+            ${u.confirmado ? 'Confirmada' : 'Pendiente'}
+          </span>
+        </td>
+        <td class="celda_meta">${escapar_html(u.fecha_registro)}</td>
         <td>
           <div class="celda_acciones">
-            <button class="boton_accion boton_accion--ver" onclick="ver_usuario(${u.id})" title="Ver usuario" aria-label="Ver usuario ${u.nombre}">
+            <button type="button" class="boton_accion boton_accion--ver" data-ver-usuario="${u.id}" title="Ver usuario" aria-label="Ver usuario ${escapar_html(u.nombre)}">
               <img src="../assets/iconos/usuario.svg" alt="" />
             </button>
-            <button class="boton_accion boton_accion--eliminar" onclick="eliminar_usuario(${u.id})" title="Eliminar usuario" aria-label="Eliminar usuario ${u.nombre}">
+            <button type="button" class="boton_accion boton_accion--eliminar" data-eliminar-usuario="${u.id}" title="${es_actual ? 'No puedes eliminar tu propia cuenta aquí' : 'Eliminar usuario'}" aria-label="Eliminar usuario ${escapar_html(u.nombre)}" ${es_actual ? 'disabled' : ''}>
               <img src="../assets/iconos/cerrar.svg" alt="" />
             </button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin usuarios</td></tr>`;
+      })
+      .join('') || '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin usuarios</td></tr>';
 }
 
 function renderizar_cards_usuarios(lista) {
-  const contenedor = document.getElementById("cards_usuarios_movil");
+  const contenedor = document.getElementById('cards_usuarios_movil');
   if (!contenedor) return;
 
-  contenedor.innerHTML = lista.map((u) => {
-    const tipo_texto = u.tipo === "propietario" ? "Propietario" : "Comprador";
-    const cedula_formato = `${u.tipo_documento || 'cc'} ${u.numero_documento || 'No registrada'}`;
+  if (estado.cargando) {
+    contenedor.innerHTML = '<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Cargando usuarios...</p>';
+    return;
+  }
 
-    return `
+  const idActual = estado.usuario_actual?.idUsuario;
+
+  contenedor.innerHTML =
+    lista
+      .map((u) => {
+        const es_actual = idActual === u.id;
+        return `
       <article class="card_usuario_movil">
         <div class="card_usuario_movil__cabecera">
-          <div class="card_usuario_movil__avatar">${u.iniciales}</div>
+          <div class="card_usuario_movil__avatar">${escapar_html(u.iniciales)}</div>
           <div>
-            <p class="card_usuario_movil__nombre">${u.nombre}</p>
-            <p class="card_usuario_movil__correo">${u.correo} · ${tipo_texto}</p>
+            <p class="card_usuario_movil__nombre">${escapar_html(u.nombre)}</p>
+            <p class="card_usuario_movil__correo">${escapar_html(u.correo)} · ${escapar_html(u.rol_nombre)}</p>
           </div>
         </div>
         <div class="card_usuario_movil__requisitos">
-          <span class="card_usuario_movil__req card_usuario_movil__req--completo">Cédula: ${cedula_formato}</span>
-          <span class="card_usuario_movil__req card_usuario_movil__req--completo">Tel: ${u.telefono || '--'}</span>
+          <span class="card_usuario_movil__req card_usuario_movil__req--neutral">Tel: ${escapar_html(u.telefono)}</span>
+          <span class="card_usuario_movil__req ${u.confirmado ? 'card_usuario_movil__req--confirmada' : 'card_usuario_movil__req--pendiente'}">${u.confirmado ? 'Cuenta confirmada' : 'Pendiente confirmación'}</span>
         </div>
-        <div class="card_movil__acciones">
-          <button class="card_movil__boton card_movil__boton--ver" onclick="ver_usuario(${u.id})">
+        <div class="card_movil__acciones card_movil__acciones--dos" style="margin-top:0.75rem;">
+          <button type="button" class="card_movil__boton card_movil__boton--ver" data-ver-usuario="${u.id}">
             <img src="../assets/iconos/usuario.svg" alt="" /> Ver
           </button>
-          <button class="card_movil__boton card_movil__boton--eliminar" onclick="eliminar_usuario(${u.id})">
+          <button type="button" class="card_movil__boton card_movil__boton--eliminar" data-eliminar-usuario="${u.id}" ${es_actual ? 'disabled' : ''}>
             <img src="../assets/iconos/cerrar.svg" alt="" /> Eliminar
           </button>
         </div>
       </article>
     `;
-  }).join("") || `<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin usuarios</p>`;
+      })
+      .join('') || '<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin usuarios</p>';
 }
 
 function handle_filtrar_usuarios() {
-  const input = document.getElementById("buscador_usuarios");
+  const input = document.getElementById('buscador_usuarios');
   if (input) {
     estado.busqueda_usuarios = input.value;
     renderizar_usuarios();
   }
 }
 
-function filtrar_usuarios_lista() {
-  return usuarios.filter((u) => {
-    const coincide_filtro = estado.filtro_usuarios === "todos" || u.tipo === estado.filtro_usuarios;
-    const termino = estado.busqueda_usuarios.toLowerCase();
-    const coincide_busqueda = !termino ||
-      u.nombre.toLowerCase().includes(termino) ||
-      u.correo.toLowerCase().includes(termino);
-    return coincide_filtro && coincide_busqueda;
+function aplicar_filtro_usuarios(rol, boton) {
+  estado.filtro_usuarios = rol;
+  document.querySelectorAll('#vista_usuarios .boton_filtro').forEach((btn) => {
+    btn.classList.remove('boton_filtro--activo');
+  });
+  if (boton) boton.classList.add('boton_filtro--activo');
+  renderizar_usuarios();
+}
+
+async function ver_usuario(usuario_id) {
+  let usuario = datos.usuarios.find((u) => u.id === Number(usuario_id));
+
+  try {
+    const detalle = await fetch_api(`/Usuario/${usuario_id}`);
+    if (detalle) {
+      usuario = mapear_usuario(detalle);
+    }
+  } catch (error) {
+    console.warn('No se pudo refrescar el usuario individual, usando caché local:', error);
+  }
+
+  if (!usuario) return;
+
+  const cantidad_inmuebles = datos.inmuebles.filter((i) => i.idUsuario === usuario.id).length;
+  const cuerpo = document.getElementById('modal_usuario_cuerpo');
+  const modal = document.getElementById('modal_usuario_admin');
+  if (!cuerpo || !modal) return;
+
+  cuerpo.innerHTML = `
+    <div class="info_propietario" style="margin-bottom:1rem;">
+      <div class="info_propietario__avatar">${escapar_html(usuario.iniciales)}</div>
+      <div>
+        <p class="info_propietario__nombre">${escapar_html(usuario.nombre)}</p>
+        <p class="info_propietario__cargo">${escapar_html(usuario.rol_nombre)}</p>
+      </div>
+    </div>
+    <div class="lista_detalles">
+      <div class="lista_detalles__item">
+        <img src="../assets/iconos/correo.svg" alt="" class="lista_detalles__icono" />
+        <div>
+          <p class="lista_detalles__etiqueta">Correo</p>
+          <p class="lista_detalles__valor">${escapar_html(usuario.correo)}</p>
+        </div>
+      </div>
+      <div class="lista_detalles__item">
+        <img src="../assets/iconos/telefono.svg" alt="" class="lista_detalles__icono" />
+        <div>
+          <p class="lista_detalles__etiqueta">Teléfono</p>
+          <p class="lista_detalles__valor">${escapar_html(usuario.telefono)}</p>
+        </div>
+      </div>
+      <div class="lista_detalles__item">
+        <img src="../assets/iconos/verificado.svg" alt="" class="lista_detalles__icono" />
+        <div>
+          <p class="lista_detalles__etiqueta">Estado de cuenta</p>
+          <p class="lista_detalles__valor">${usuario.confirmado ? 'Confirmada' : 'Pendiente de confirmación'}</p>
+        </div>
+      </div>
+      <div class="lista_detalles__item">
+        <img src="../assets/iconos/reloj.svg" alt="" class="lista_detalles__icono" />
+        <div>
+          <p class="lista_detalles__etiqueta">Fecha de registro</p>
+          <p class="lista_detalles__valor">${escapar_html(usuario.fecha_registro)}</p>
+        </div>
+      </div>
+      <div class="lista_detalles__item">
+        <img src="../assets/iconos/edificio.svg" alt="" class="lista_detalles__icono" />
+        <div>
+          <p class="lista_detalles__etiqueta">Inmuebles publicados</p>
+          <p class="lista_detalles__valor">${cantidad_inmuebles}</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.classList.remove('modal_admin--oculto');
+}
+
+let resolver_confirmacion_admin = null;
+
+function cerrar_modal_confirmacion(resultado = false) {
+  const modal = document.getElementById('modal_confirmacion_admin');
+  if (modal) modal.classList.add('modal_admin--oculto');
+
+  if (resolver_confirmacion_admin) {
+    const resolver = resolver_confirmacion_admin;
+    resolver_confirmacion_admin = null;
+    resolver(Boolean(resultado));
+  }
+}
+
+function confirmar_accion_admin({
+  titulo = 'Confirmar acción',
+  mensaje = '¿Deseas continuar con esta acción?',
+  subtexto = 'Esta acción no se puede deshacer.',
+  texto_confirmar = 'Confirmar',
+} = {}) {
+  if (resolver_confirmacion_admin) {
+    cerrar_modal_confirmacion(false);
+  }
+
+  const modal = document.getElementById('modal_confirmacion_admin');
+  const el_titulo = document.getElementById('modal_confirmacion_titulo');
+  const el_mensaje = document.getElementById('modal_confirmacion_mensaje');
+  const el_subtexto = document.getElementById('modal_confirmacion_subtexto');
+  const btn_aceptar = document.getElementById('modal_confirmacion_aceptar');
+  const btn_cancelar = document.getElementById('modal_confirmacion_cancelar');
+
+  if (!modal || !el_mensaje || !btn_aceptar) {
+    return Promise.resolve(false);
+  }
+
+  if (el_titulo) el_titulo.textContent = titulo;
+  el_mensaje.textContent = mensaje;
+  if (el_subtexto) {
+    el_subtexto.textContent = subtexto || '';
+    el_subtexto.hidden = !subtexto;
+  }
+  btn_aceptar.textContent = texto_confirmar;
+
+  modal.classList.remove('modal_admin--oculto');
+  btn_cancelar?.focus();
+
+  return new Promise((resolve) => {
+    resolver_confirmacion_admin = resolve;
   });
 }
 
-// CRUD functions for Usuarios
-function ver_usuario(usuario_id) {
-  const usuario = usuarios.find(u => u.id === usuario_id);
-  if (usuario) {
-    const cedula_formato = `${usuario.tipo_documento || 'cc'} ${usuario.numero_documento || 'No registrada'}`;
-    alert(`Usuario: ${usuario.nombre}\nCorreo: ${usuario.correo}\nTipo: ${usuario.tipo}\nCédula: ${cedula_formato}\nTeléfono: ${usuario.telefono || 'No registrado'}\nInmuebles: ${usuario.inmuebles}\nRegistro: ${usuario.registro}`);
-  }
+function cerrar_modal_usuario() {
+  const modal = document.getElementById('modal_usuario_admin');
+  if (modal) modal.classList.add('modal_admin--oculto');
 }
 
-function eliminar_usuario(usuario_id) {
-  const usuario = usuarios.find(u => u.id === usuario_id);
-  if (usuario && confirm(`¿Eliminar usuario "${usuario.nombre}"? Esta acción no se puede deshacer.`)) {
-    const idx = usuarios.findIndex(u => u.id === usuario_id);
-    if (idx !== -1) {
-      usuarios.splice(idx, 1);
-      renderizar_usuarios();
+function limpiar_errores_crear_admin() {
+  const campos = [
+    ['nuevo_admin_nombre', 'error_nuevo_admin_nombre'],
+    ['nuevo_admin_correo', 'error_nuevo_admin_correo'],
+    ['nuevo_admin_telefono', 'error_nuevo_admin_telefono'],
+    ['nuevo_admin_contrasena', 'error_nuevo_admin_contrasena'],
+    ['nuevo_admin_confirmar', 'error_nuevo_admin_confirmar'],
+  ];
+
+  campos.forEach(([idCampo, idError]) => {
+    const campo = document.getElementById(idCampo);
+    const error = document.getElementById(idError);
+    if (campo) campo.classList.remove('campo_modal_invalido');
+    if (error) {
+      error.textContent = '';
+      error.hidden = true;
     }
-  }
-}
-
-/* ──────────────────────────────────────────────────────
-   11. RENDERIZAR VENDEDOR/ARRENDATARIO
-   ────────────────────────────────────────────────────── */
-function renderizar_vendedor_arrendatario() {
-  const filtrados = filtrar_vendedor_arrendatario_lista();
-  renderizar_tabla_vendedor_arrendatario(filtrados);
-  renderizar_cards_vendedor_arrendatario(filtrados);
-}
-
-function filtrar_vendedor_arrendatario_lista() {
-  return vendedor_arrendatario.filter((va) => {
-    const coincide_filtro = estado.filtro_vendedor_arrendatario === "todos" || va.tipo === estado.filtro_vendedor_arrendatario || va.estado === estado.filtro_vendedor_arrendatario;
-    const termino = estado.busqueda_vendedor_arrendatario.toLowerCase();
-    const coincide_busqueda = !termino ||
-      va.nombre.toLowerCase().includes(termino) ||
-      va.correo.toLowerCase().includes(termino) ||
-      va.cedula.includes(termino);
-    return coincide_filtro && coincide_busqueda;
   });
-}
 
-function renderizar_tabla_vendedor_arrendatario(lista) {
-  const tbody = document.getElementById("cuerpo_tabla_vendedor_arrendatario");
-  if (!tbody) return;
-
-  tbody.innerHTML = lista.map((va) => {
-    const tipo_cfg = va.tipo === "vendedor"
-      ? { clase: "pildora_estado--propietario", texto: "Vendedor" }
-      : { clase: "pildora_estado--comprador", texto: "Arrendatario" };
-
-    const estado_cfg = {
-      activo: { clase: "pildora_estado--verificada", texto: "Activo" },
-      inactivo: { clase: "pildora_estado--rechazada", texto: "Inactivo" },
-      pendiente: { clase: "pildora_estado--pendiente", texto: "Pendiente" }
-    };
-
-    const estado_config = estado_cfg[va.estado] || estado_cfg.activo;
-
-    return `
-      <tr>
-        <td>
-          <div class="celda_usuario">
-            <div class="celda_usuario__avatar">${va.iniciales}</div>
-            <div>
-              <p class="celda_usuario__nombre">${va.nombre}</p>
-              <p class="celda_usuario__correo">${va.correo}</p>
-            </div>
-          </div>
-        </td>
-        <td>
-          <span class="pildora_estado ${tipo_cfg.clase}">
-            <span class="pildora_estado__punto" style="background-color:${va.tipo === "vendedor" ? "#2C2C2C" : "#C9A84C"}"></span>
-            ${tipo_cfg.texto}
-          </span>
-        </td>
-        <td class="celda_meta">${va.cedula}</td>
-        <td class="celda_meta">${va.correo}</td>
-        <td class="celda_meta">${va.telefono}</td>
-        <td class="celda_meta">${va.direccion}</td>
-        <td class="celda_meta">${va.inmuebles} inmueble${va.inmuebles !== 1 ? "s" : ""}</td>
-        <td>
-          <span class="pildora_estado ${estado_config.clase}">
-            <span class="pildora_estado__punto" style="background-color:${va.estado === 'activo' ? '#166534' : va.estado === 'inactivo' ? '#991B1B' : '#C9A84C'}"></span>
-            ${estado_config.texto}
-          </span>
-        </td>
-        <td>
-          <div class="celda_acciones">
-            <button class="boton_accion boton_accion--ver" onclick="ver_vendedor_arrendatario(${va.id})" title="Ver" aria-label="Ver ${va.nombre}">
-              <img src="../assets/iconos/usuario.svg" alt="" />
-            </button>
-            <button class="boton_accion boton_accion--editar" onclick="editar_vendedor_arrendatario(${va.id})" title="Editar" aria-label="Editar ${va.nombre}">
-              <img src="../assets/iconos/regla.svg" alt="" />
-            </button>
-            <button class="boton_accion boton_accion--eliminar" onclick="eliminar_vendedor_arrendatario(${va.id})" title="Eliminar" aria-label="Eliminar ${va.nombre}">
-              <img src="../assets/iconos/cerrar.svg" alt="" />
-            </button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join("") || `<tr><td colspan="9" style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin vendedores/arrendatarios</td></tr>`;
-}
-
-function renderizar_cards_vendedor_arrendatario(lista) {
-  const contenedor = document.getElementById("cards_vendedor_arrendatario_movil");
-  if (!contenedor) return;
-
-  const estado_cfg = {
-    activo: { clase: "pildora_estado--verificada", texto: "Activo" },
-    inactivo: { clase: "pildora_estado--rechazada", texto: "Inactivo" },
-    pendiente: { clase: "pildora_estado--pendiente", texto: "Pendiente" }
-  };
-
-  contenedor.innerHTML = lista.map((va) => {
-    const tipo_texto = va.tipo === "vendedor" ? "Vendedor" : "Arrendatario";
-    const estado_config = estado_cfg[va.estado] || estado_cfg.activo;
-
-    return `
-      <article class="card_usuario_movil">
-        <div class="card_usuario_movil__cabecera">
-          <div class="card_usuario_movil__avatar">${va.iniciales}</div>
-          <div>
-            <p class="card_usuario_movil__nombre">${va.nombre}</p>
-            <p class="card_usuario_movil__correo">${va.correo} · ${tipo_texto}</p>
-          </div>
-        </div>
-        <div class="card_usuario_movil__requisitos">
-          <span class="card_usuario_movil__req card_usuario_movil__req--completo">Cédula: ${va.cedula}</span>
-          <span class="card_usuario_movil__req card_usuario_movil__req--completo">Tel: ${va.telefono}</span>
-          <span class="card_usuario_movil__req card_usuario_movil__req--completo">Inmuebles: ${va.inmuebles}</span>
-        </div>
-        <div class="card_movil__acciones">
-          <button class="card_movil__boton card_movil__boton--ver" onclick="ver_vendedor_arrendatario(${va.id})">
-            <img src="../assets/iconos/usuario.svg" alt="" /> Ver
-          </button>
-          <button class="card_movil__boton card_movil__boton--editar" onclick="editar_vendedor_arrendatario(${va.id})">
-            <img src="../assets/iconos/regla.svg" alt="" /> Editar
-          </button>
-          <button class="card_movil__boton card_movil__boton--eliminar" onclick="eliminar_vendedor_arrendatario(${va.id})">
-            <img src="../assets/iconos/cerrar.svg" alt="" /> Eliminar
-          </button>
-        </div>
-      </article>
-    `;
-  }).join("") || `<p style="text-align:center;padding:1.5rem;color:#9CA3AF;font-size:0.875rem;">Sin vendedores/arrendatarios</p>`;
-}
-
-function filtrar_vendedor_arrendatario() {
-  const input = document.getElementById("buscador_vendedor_arrendatario");
-  if (input) {
-    estado.busqueda_vendedor_arrendatario = input.value;
-    renderizar_vendedor_arrendatario();
+  const alerta = document.getElementById('alerta_crear_admin_general');
+  if (alerta) {
+    alerta.textContent = '';
+    alerta.hidden = true;
   }
 }
 
-// CRUD functions for Vendedor/Arrendatario
-function ver_vendedor_arrendatario(id) {
-  const va = vendedor_arrendatario.find(v => v.id === id);
-  if (va) {
-    alert(`Vendedor/Arrendatario: ${va.nombre}\nTipo: ${va.tipo}\nCédula: ${va.cedula}\nCorreo: ${va.correo}\nTeléfono: ${va.telefono}\nDirección: ${va.direccion}\nEstado: ${va.estado}\nInmuebles: ${va.inmuebles}\nObservaciones: ${va.observaciones || 'Ninguna'}`);
+function mostrar_error_crear_admin(idCampo, idError, mensaje) {
+  const campo = document.getElementById(idCampo);
+  const error = document.getElementById(idError);
+  if (campo) campo.classList.add('campo_modal_invalido');
+  if (error) {
+    error.textContent = mensaje;
+    error.hidden = false;
   }
 }
 
-function editar_vendedor_arrendatario(id) {
-  const va = vendedor_arrendatario.find(v => v.id === id);
-  if (va) {
-    const nuevo_nombre = prompt("Editar nombre:", va.nombre);
-    const nuevo_tipo = prompt("Editar tipo (vendedor/arrendatario):", va.tipo);
-    const nueva_cedula = prompt("Editar cédula:", va.cedula);
-    const nuevo_correo = prompt("Editar correo:", va.correo);
-    const nuevo_telefono = prompt("Editar teléfono:", va.telefono);
-    const nueva_direccion = prompt("Editar dirección:", va.direccion);
-    const nuevo_estado = prompt("Editar estado (activo/inactivo/pendiente):", va.estado);
-    const nuevas_observaciones = prompt("Editar observaciones:", va.observaciones || "");
+function abrir_modal_crear_admin() {
+  if (estado.usuario_actual?.idRol !== 1) {
+    mostrar_notificacion('Solo un administrador con sesión activa puede crear otro administrador.', 'error');
+    return;
+  }
 
-    if (nuevo_nombre && nuevo_tipo && nueva_cedula && nuevo_correo) {
-      const idx = vendedor_arrendatario.findIndex(v => v.id === id);
-      if (idx !== -1) {
-        vendedor_arrendatario[idx].nombre = nuevo_nombre;
-        vendedor_arrendatario[idx].tipo = nuevo_tipo;
-        vendedor_arrendatario[idx].cedula = nueva_cedula;
-        vendedor_arrendatario[idx].correo = nuevo_correo;
-        vendedor_arrendatario[idx].telefono = nuevo_telefono || va.telefono;
-        vendedor_arrendatario[idx].direccion = nueva_direccion || va.direccion;
-        vendedor_arrendatario[idx].estado = nuevo_estado || va.estado;
-        vendedor_arrendatario[idx].observaciones = nuevas_observaciones || va.observaciones;
-        vendedor_arrendatario[idx].iniciales = nuevo_nombre.split(" ").map(p => p[0]).join("").slice(0, 2);
-        renderizar_vendedor_arrendatario();
-      }
+  const form = document.getElementById('formulario_crear_admin');
+  const modal = document.getElementById('modal_crear_admin');
+  if (!form || !modal) return;
+
+  form.reset();
+  limpiar_errores_crear_admin();
+  modal.classList.remove('modal_admin--oculto');
+  document.getElementById('nuevo_admin_nombre')?.focus();
+}
+
+function cerrar_modal_crear_admin() {
+  const modal = document.getElementById('modal_crear_admin');
+  if (modal) modal.classList.add('modal_admin--oculto');
+}
+
+async function manejar_crear_admin(evento) {
+  evento.preventDefault();
+
+  if (estado.usuario_actual?.idRol !== 1) {
+    mostrar_notificacion('Solo un administrador con sesión activa puede crear otro administrador.', 'error');
+    return;
+  }
+
+  limpiar_errores_crear_admin();
+
+  const campoNombre = document.getElementById('nuevo_admin_nombre');
+  const campoCorreo = document.getElementById('nuevo_admin_correo');
+  const campoTelefono = document.getElementById('nuevo_admin_telefono');
+  const campoContrasena = document.getElementById('nuevo_admin_contrasena');
+  const campoConfirmar = document.getElementById('nuevo_admin_confirmar');
+  const alertaGeneral = document.getElementById('alerta_crear_admin_general');
+  const botonSubmit = document.getElementById('boton_submit_crear_admin');
+
+  const nombre = campoNombre?.value.trim() || '';
+  const correo = campoCorreo?.value.trim() || '';
+  const telefono = campoTelefono?.value.trim() || '';
+  const contrasena = campoContrasena?.value || '';
+  const confirmar = campoConfirmar?.value || '';
+
+  let primerInvalido = null;
+
+  if (!nombre) {
+    mostrar_error_crear_admin('nuevo_admin_nombre', 'error_nuevo_admin_nombre', 'Ingresa el nombre completo.');
+    primerInvalido = primerInvalido || campoNombre;
+  } else if (nombre.length < 2) {
+    mostrar_error_crear_admin('nuevo_admin_nombre', 'error_nuevo_admin_nombre', 'El nombre debe tener al menos 2 caracteres.');
+    primerInvalido = primerInvalido || campoNombre;
+  }
+
+  if (!correo) {
+    mostrar_error_crear_admin('nuevo_admin_correo', 'error_nuevo_admin_correo', 'Ingresa el correo electrónico.');
+    primerInvalido = primerInvalido || campoCorreo;
+  } else if (!campoCorreo.checkValidity()) {
+    mostrar_error_crear_admin('nuevo_admin_correo', 'error_nuevo_admin_correo', 'Ingresa un correo electrónico válido.');
+    primerInvalido = primerInvalido || campoCorreo;
+  }
+
+  const digitosTelefono = telefono.replace(/\D/g, '');
+  if (!telefono) {
+    mostrar_error_crear_admin('nuevo_admin_telefono', 'error_nuevo_admin_telefono', 'Ingresa un número de teléfono.');
+    primerInvalido = primerInvalido || campoTelefono;
+  } else if (digitosTelefono.length < 7 || !/^[+\d\s()-]+$/.test(telefono)) {
+    mostrar_error_crear_admin('nuevo_admin_telefono', 'error_nuevo_admin_telefono', 'Ingresa un teléfono válido (mínimo 7 dígitos).');
+    primerInvalido = primerInvalido || campoTelefono;
+  }
+
+  if (!contrasena) {
+    mostrar_error_crear_admin('nuevo_admin_contrasena', 'error_nuevo_admin_contrasena', 'Ingresa una contraseña.');
+    primerInvalido = primerInvalido || campoContrasena;
+  } else if (contrasena.length < 8) {
+    mostrar_error_crear_admin('nuevo_admin_contrasena', 'error_nuevo_admin_contrasena', 'La contraseña debe tener al menos 8 caracteres.');
+    primerInvalido = primerInvalido || campoContrasena;
+  }
+
+  if (!confirmar) {
+    mostrar_error_crear_admin('nuevo_admin_confirmar', 'error_nuevo_admin_confirmar', 'Confirma la contraseña.');
+    primerInvalido = primerInvalido || campoConfirmar;
+  } else if (contrasena !== confirmar) {
+    mostrar_error_crear_admin('nuevo_admin_confirmar', 'error_nuevo_admin_confirmar', 'Las contraseñas no coinciden.');
+    primerInvalido = primerInvalido || campoConfirmar;
+  }
+
+  if (primerInvalido) {
+    primerInvalido.focus();
+    return;
+  }
+
+  if (botonSubmit) {
+    botonSubmit.disabled = true;
+    botonSubmit.textContent = 'Creando...';
+  }
+
+  try {
+    await fetch_api('/Auth/Register', {
+      method: 'POST',
+      headers: {
+        'X-App-Origin': globalThis.location.origin,
+      },
+      body: JSON.stringify({
+        nombre,
+        correo,
+        telefono,
+        contraseña: contrasena,
+        idRol: 1,
+      }),
+    });
+
+    const usuariosResp = await fetch_api('/Usuario');
+    datos.usuarios = Array.isArray(usuariosResp) ? usuariosResp.map(mapear_usuario) : [];
+    renderizar_usuarios();
+    cerrar_modal_crear_admin();
+    mostrar_notificacion('Administrador creado. Se envió el correo de verificación para activar su cuenta.', 'exito');
+  } catch (error) {
+    console.error(error);
+    const mensaje = error.message || 'No se pudo crear el usuario administrador.';
+    if (alertaGeneral) {
+      alertaGeneral.textContent = mensaje;
+      alertaGeneral.hidden = false;
+    }
+    mostrar_notificacion(mensaje, 'error');
+  } finally {
+    if (botonSubmit) {
+      botonSubmit.disabled = false;
+      botonSubmit.textContent = 'Crear administrador';
     }
   }
 }
 
-function eliminar_vendedor_arrendatario(id) {
-  const va = vendedor_arrendatario.find(v => v.id === id);
-  if (va && confirm(`¿Eliminar "${va.nombre}"? Esta acción no se puede deshacer.`)) {
-    const idx = vendedor_arrendatario.findIndex(v => v.id === id);
-    if (idx !== -1) {
-      vendedor_arrendatario.splice(idx, 1);
-      renderizar_vendedor_arrendatario();
-    }
+async function eliminar_usuario(usuario_id) {
+  const usuario = datos.usuarios.find((u) => u.id === Number(usuario_id));
+  if (!usuario) return;
+
+  if (estado.usuario_actual?.idUsuario === usuario.id) {
+    mostrar_notificacion('No puedes eliminar tu propia cuenta desde el panel.', 'error');
+    return;
+  }
+
+  const confirmado = await confirmar_accion_admin({
+    titulo: 'Eliminar usuario',
+    mensaje: `¿Eliminar al usuario "${usuario.nombre}"?`,
+    subtexto: 'Esta acción no se puede deshacer.',
+    texto_confirmar: 'Eliminar',
+  });
+  if (!confirmado) return;
+
+  try {
+    await fetch_api(`/Usuario/${usuario.id}`, { method: 'DELETE' });
+    const usuariosResp = await fetch_api('/Usuario');
+    datos.usuarios = Array.isArray(usuariosResp) ? usuariosResp.map(mapear_usuario) : [];
+    renderizar_usuarios();
+    mostrar_notificacion('Usuario eliminado correctamente.', 'exito');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'No se pudo eliminar el usuario.', 'error');
   }
 }
 
-function mostrar_configuracion() {
-  alert('Herramientas de configuración (función en construcción)');
-}
 /* ──────────────────────────────────────────────────────
    10. MENÚ DE USUARIO (CERRAR SESIÓN)
    ────────────────────────────────────────────────────── */
 function alternar_menu_usuario_admin() {
   estado.menu_usuario_admin_abierto = !estado.menu_usuario_admin_abierto;
 
-  const menu = document.getElementById("menu_usuario_admin");
-  const boton = document.querySelector(".barra_lateral__avatar--clickeable");
+  const menu = document.getElementById('menu_usuario_admin');
+  const boton = document.getElementById('boton_menu_usuario_admin');
 
   if (menu) {
-    menu.classList.toggle("menu_usuario_admin--oculto", !estado.menu_usuario_admin_abierto);
+    menu.classList.toggle('menu_usuario_admin--oculto', !estado.menu_usuario_admin_abierto);
   }
-
   if (boton) {
-    boton.setAttribute("aria-expanded", estado.menu_usuario_admin_abierto);
+    boton.setAttribute('aria-expanded', String(estado.menu_usuario_admin_abierto));
   }
 }
 
 function cerrar_menu_usuario_admin() {
-  if (estado.menu_usuario_admin_abierto) {
-    estado.menu_usuario_admin_abierto = false;
+  if (!estado.menu_usuario_admin_abierto) return;
+  estado.menu_usuario_admin_abierto = false;
 
-    const menu = document.getElementById("menu_usuario_admin");
-    const boton = document.querySelector(".barra_lateral__avatar--clickeable");
-
-    if (menu) {
-      menu.classList.add("menu_usuario_admin--oculto");
-    }
-
-    if (boton) {
-      boton.setAttribute("aria-expanded", "false");
-    }
-  }
-}
-
-function ir_a_perfil_admin() {
-  cerrar_menu_usuario_admin();
-  alert("Función de perfil del administrador (en construcción)");
+  const menu = document.getElementById('menu_usuario_admin');
+  const boton = document.getElementById('boton_menu_usuario_admin');
+  if (menu) menu.classList.add('menu_usuario_admin--oculto');
+  if (boton) boton.setAttribute('aria-expanded', 'false');
 }
 
 function cerrar_sesion_admin() {
-  localStorage.removeItem('sesion_activa');
-  localStorage.removeItem('token');
-  localStorage.removeItem('usuario_actual');
-
-  estado.menu_usuario_admin_abierto = false;
   cerrar_menu_usuario_admin();
-
-  alert("Sesión cerrada correctamente");
-
-  setTimeout(() => {
-    window.location.href = '../html/login.html';
-  }, 500);
+  limpiar_sesion_y_redirigir('../html/login.html');
 }
-
-// Cerrar menú al hacer clic fuera
-document.addEventListener('click', (e) => {
-  const menu = document.getElementById("menu_usuario_admin");
-  const boton = document.querySelector(".barra_lateral__avatar--clickeable");
-
-  if (estado.menu_usuario_admin_abierto && menu && boton) {
-    if (!menu.contains(e.target) && !boton.contains(e.target)) {
-      cerrar_menu_usuario_admin();
-    }
-  }
-});
 
 /* ──────────────────────────────────────────────────────
-   11. INICIALIZACIÓN
+   11. EVENTOS E INICIALIZACIÓN
    ────────────────────────────────────────────────────── */
-function inicializar() {
-  // Items de la barra lateral
-  document.querySelectorAll(".barra_lateral__item").forEach((item) => {
-    if (!item.classList.contains("barra_lateral__item--inactivo")) {
-      item.addEventListener("click", () => cambiar_vista_admin(item.dataset.vista));
+function registrar_eventos() {
+  document.querySelectorAll('.barra_lateral__item').forEach((item) => {
+    item.addEventListener('click', () => cambiar_vista_admin(item.dataset.vista));
+  });
+
+  document.querySelectorAll('.nav_inferior_movil__item').forEach((item) => {
+    item.addEventListener('click', () => cambiar_vista_admin(item.dataset.vista));
+  });
+
+  document.getElementById('boton_volver')?.addEventListener('click', volver_a_listado);
+  document.getElementById('buscador_inmuebles')?.addEventListener('input', filtrar_inmuebles);
+  document.getElementById('buscador_usuarios')?.addEventListener('input', handle_filtrar_usuarios);
+
+  document.querySelectorAll('#vista_inmuebles .boton_filtro').forEach((btn) => {
+    btn.addEventListener('click', () => aplicar_filtro_estado(btn.dataset.filtro, btn));
+  });
+
+  document.querySelectorAll('#vista_usuarios .boton_filtro').forEach((btn) => {
+    btn.addEventListener('click', () => aplicar_filtro_usuarios(btn.dataset.filtroUsuario, btn));
+  });
+
+  document.getElementById('boton_menu_usuario_admin')?.addEventListener('click', alternar_menu_usuario_admin);
+  document.getElementById('boton_cerrar_sesion_admin')?.addEventListener('click', cerrar_sesion_admin);
+
+  document.getElementById('modal_usuario_cerrar')?.addEventListener('click', cerrar_modal_usuario);
+  document.getElementById('modal_usuario_fondo')?.addEventListener('click', cerrar_modal_usuario);
+
+  document.getElementById('modal_confirmacion_cerrar')?.addEventListener('click', () => cerrar_modal_confirmacion(false));
+  document.getElementById('modal_confirmacion_fondo')?.addEventListener('click', () => cerrar_modal_confirmacion(false));
+  document.getElementById('modal_confirmacion_cancelar')?.addEventListener('click', () => cerrar_modal_confirmacion(false));
+  document.getElementById('modal_confirmacion_aceptar')?.addEventListener('click', () => cerrar_modal_confirmacion(true));
+
+  document.getElementById('boton_nuevo_admin')?.addEventListener('click', abrir_modal_crear_admin);
+  document.getElementById('modal_crear_admin_cerrar')?.addEventListener('click', cerrar_modal_crear_admin);
+  document.getElementById('modal_crear_admin_fondo')?.addEventListener('click', cerrar_modal_crear_admin);
+  document.getElementById('modal_crear_admin_cancelar')?.addEventListener('click', cerrar_modal_crear_admin);
+  document.getElementById('formulario_crear_admin')?.addEventListener('submit', (e) => {
+    void manejar_crear_admin(e);
+  });
+
+  [
+    ['nuevo_admin_nombre', 'error_nuevo_admin_nombre'],
+    ['nuevo_admin_correo', 'error_nuevo_admin_correo'],
+    ['nuevo_admin_telefono', 'error_nuevo_admin_telefono'],
+    ['nuevo_admin_contrasena', 'error_nuevo_admin_contrasena'],
+    ['nuevo_admin_confirmar', 'error_nuevo_admin_confirmar'],
+  ].forEach(([idCampo, idError]) => {
+    document.getElementById(idCampo)?.addEventListener('input', () => {
+      const campo = document.getElementById(idCampo);
+      const error = document.getElementById(idError);
+      const alerta = document.getElementById('alerta_crear_admin_general');
+      if (campo) campo.classList.remove('campo_modal_invalido');
+      if (error) {
+        error.textContent = '';
+        error.hidden = true;
+      }
+      if (alerta) {
+        alerta.textContent = '';
+        alerta.hidden = true;
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (resolver_confirmacion_admin) cerrar_modal_confirmacion(false);
+      cerrar_modal_usuario();
+      cerrar_modal_crear_admin();
     }
   });
 
-  // Nav inferior móvil
-  document.querySelectorAll(".nav_inferior_movil__item").forEach((item) => {
-    item.addEventListener("click", () => cambiar_vista_admin(item.dataset.vista));
+  // Delegación global para botones dinámicos dentro del panel
+  document.getElementById('pantalla_admin')?.addEventListener('click', (e) => {
+    const btnVerInmueble = e.target.closest('[data-ver-inmueble]');
+    if (btnVerInmueble) {
+      ver_detalle(btnVerInmueble.dataset.verInmueble);
+      return;
+    }
+
+    const btnEliminarInmueble = e.target.closest('[data-eliminar-inmueble]');
+    if (btnEliminarInmueble) {
+      void confirmar_eliminar_inmueble(btnEliminarInmueble.dataset.eliminarInmueble);
+      return;
+    }
+
+    const btnEstado = e.target.closest('[data-cambiar-estado]');
+    if (btnEstado) {
+      void cambiar_estado_inmueble(btnEstado.dataset.cambiarEstado, btnEstado.dataset.nuevoEstado);
+      return;
+    }
+
+    const btnEliminarImg = e.target.closest('[data-eliminar-imagen]');
+    if (btnEliminarImg) {
+      void eliminar_imagen_inmueble(btnEliminarImg.dataset.eliminarImagen);
+      return;
+    }
+
+    const btnVerUsuario = e.target.closest('[data-ver-usuario]');
+    if (btnVerUsuario) {
+      void ver_usuario(btnVerUsuario.dataset.verUsuario);
+      return;
+    }
+
+    const btnEliminarUsuario = e.target.closest('[data-eliminar-usuario]');
+    if (btnEliminarUsuario && !btnEliminarUsuario.disabled) {
+      void eliminar_usuario(btnEliminarUsuario.dataset.eliminarUsuario);
+    }
   });
 
-  // Botón volver en detalle
-  const btn_volver = document.getElementById("boton_volver");
-  if (btn_volver) {
-    btn_volver.addEventListener("click", volver_a_listado);
-  }
+  // Accesibilidad por teclado en pendientes del tablero
+  document.getElementById('lista_pendientes_tablero')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const item = e.target.closest('[data-ver-inmueble]');
+      if (item) {
+        e.preventDefault();
+        ver_detalle(item.dataset.verInmueble);
+      }
+    }
+  });
 
-  // Búsquedas
-  const busq_inmuebles = document.getElementById("buscador_inmuebles");
-  if (busq_inmuebles) busq_inmuebles.addEventListener("input", filtrar_inmuebles);
-
-  const busq_usuarios = document.getElementById("buscador_usuarios");
-  if (busq_usuarios) busq_usuarios.addEventListener("input", handle_filtrar_usuarios);
-
-  const busq_vendedor_arrendatario = document.getElementById("buscador_vendedor_arrendatario");
-  if (busq_vendedor_arrendatario) busq_vendedor_arrendatario.addEventListener("input", filtrar_vendedor_arrendatario);
-
-  // Activar vista inicial
-  cambiar_vista_admin("tablero");
+  // Cerrar menú de sesión al hacer clic fuera
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById('menu_usuario_admin');
+    const boton = document.getElementById('boton_menu_usuario_admin');
+    if (estado.menu_usuario_admin_abierto && menu && boton) {
+      if (!menu.contains(e.target) && !boton.contains(e.target)) {
+        cerrar_menu_usuario_admin();
+      }
+    }
+  });
 }
 
-// Arrancar cuando el DOM esté listo
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", inicializar);
+function inicializar() {
+  const usuario = verificar_acceso_admin();
+  if (!usuario) return;
+
+  registrar_eventos();
+  cambiar_vista_admin('tablero');
+  void cargar_datos_panel();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', inicializar);
 } else {
   inicializar();
 }

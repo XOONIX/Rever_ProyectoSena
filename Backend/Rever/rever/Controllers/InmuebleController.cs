@@ -187,7 +187,7 @@ namespace rever.Controllers
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = "vendedor,administrador")]
+        [Authorize(Roles = "1,2")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -230,6 +230,56 @@ namespace rever.Controllers
             return Ok(inmuebles);
         }
 
+        [HttpGet("admin")]
+        [Authorize(Roles = "1")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> ListarInmueblesAdmin()
+        {
+            try
+            {
+                var inmuebles = await _inmueblerepository.GetListadoAdminAsync();
+                return Ok(inmuebles);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"500 Error Interno: {ex.Message}");
+            }
+        }
+
+        [HttpPatch("{id}/estado")]
+        [Authorize(Roles = "1")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> ActualizarEstadoInmueble(int id, [FromBody] ActualizarEstadoInmuebleDto dto)
+        {
+            try
+            {
+                if (id <= 0 || dto == null || dto.IdEstado <= 0)
+                {
+                    return StatusCode(400, "400: El ID del inmueble o del estado no es válido.");
+                }
+
+                var actualizado = await _inmueblerepository.ActualizarEstadoAsync(id, dto.IdEstado);
+                if (!actualizado)
+                {
+                    return StatusCode(404, $"404: No se encontró el inmueble con ID {id}.");
+                }
+
+                return Ok(new { idInmueble = id, idEstado = dto.IdEstado });
+            }
+            catch (ArgumentException ex)
+            {
+                return StatusCode(400, $"400: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"500 Error Interno: {ex.Message}");
+            }
+        }
+
         private int? ObtenerIdUsuarioToken()
         {
             return User.ObtenerIdUsuario();
@@ -244,7 +294,7 @@ namespace rever.Controllers
                 return false;
             }
 
-            var esAdmin = User.IsInRole("administrador") || User.IsInRole("Admin");
+            var esAdmin = User.EsAdministrador() || User.IsInRole("administrador") || User.IsInRole("Admin");
 
             return idDuenoDelRecurso == idUsuarioToken.Value || esAdmin;
         }
