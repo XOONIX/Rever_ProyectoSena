@@ -1075,8 +1075,8 @@ fieldset {
 }
 
 .contador_resultados {
-  font-size: 0.8125rem;
-  font-weight: 700;
+  font-size: 0.8000rem;
+  font-weight: 600;
   color: var(--color_gris_400);
 }
 

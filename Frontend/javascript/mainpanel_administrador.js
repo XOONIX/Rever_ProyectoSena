@@ -702,7 +702,7 @@ function renderizar_detalle(inmueble_id) {
         <div class="panel_blanco">
           <div class="panel_blanco__encabezado">
             <h3 class="panel_blanco__titulo">Galería de fotos (${inmueble.imagenes.length})</h3>
-            <button type="button" id="boton_toggle_agregar_foto" class="boton_agregar_foto">+ Agregar</button>
+            <button type="button" id="boton_toggle_agregar_foto" class="boton_agregar_foto"></button>
           </div>
           <div class="panel_blanco__cuerpo">
             <form id="formulario_agregar_foto" class="formulario_agregar_foto ${estado.formulario_foto_abierto ? '' : 'menu_usuario_admin--oculto'}">
