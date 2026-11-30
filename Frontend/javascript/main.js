@@ -1629,3 +1629,10 @@ function initMap() {
 
 // Ejecutar cuando se cargue la página
 document.addEventListener('DOMContentLoaded', initMap);
+
+function volver_a_inicio() {
+  window.location.href = "index.html";
+}
+function ir_a_publicar() {
+  window.location.href = "publicar_inmueble.html";
+}
