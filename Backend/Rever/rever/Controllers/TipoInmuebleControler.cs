@@ -14,11 +14,11 @@ namespace rever.Controllers
     [Authorize(Roles = "1")]
     public class TipoInmuebleController : ControllerBase
     {
-        private readonly ITipoInmuebleRepository _tipoinmueblerepository;
+        private readonly ITipoInmuebleRepository _tipo_inmueble_repository;
 
         public TipoInmuebleController(ITipoInmuebleRepository repository)
         {
-            _tipoinmueblerepository = repository;
+            _tipo_inmueble_repository = repository;
         }
 
         [HttpGet]
@@ -32,7 +32,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _tipoinmueblerepository.GetTipoInmueble();
+                var response = await _tipo_inmueble_repository.GetTipoInmueble();
 
                 if (response == null)
                 {
@@ -63,7 +63,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var exist = await _tipoinmueblerepository.GetTipoInmuebleById(id);
+                var exist = await _tipo_inmueble_repository.GetTipoInmuebleById(id);
 
                 if (exist == null)
                 {
@@ -84,7 +84,7 @@ namespace rever.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> CrearTipoInmueble([FromBody] TipoInmueble tipoInmueble)
+        public async Task<IActionResult> CrearTipoInmueble([FromBody] TipoInmueble tipo_inmueble)
         {
             try
             {
@@ -93,12 +93,12 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                if (tipoInmueble == null)
+                if (tipo_inmueble == null)
                 {
                     return StatusCode(400, "400: Los datos del tipo de inmueble no pueden ser nulos.");
                 }
 
-                var response = await _tipoinmueblerepository.PostTipoInmueble(tipoInmueble);
+                var response = await _tipo_inmueble_repository.PostTipoInmueble(tipo_inmueble);
 
                 if (!response)
                 {
@@ -119,7 +119,7 @@ namespace rever.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> ActualizarTipoInmueble([FromBody] TipoInmueble tipoInmueble)
+        public async Task<IActionResult> ActualizarTipoInmueble([FromBody] TipoInmueble tipo_inmueble)
         {
             try
             {
@@ -128,24 +128,24 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                if (tipoInmueble == null || tipoInmueble.IdTipo <= 0)
+                if (tipo_inmueble == null || tipo_inmueble.IdTipo <= 0)
                 {
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _tipoinmueblerepository.GetTipoInmuebleById(
-                    tipoInmueble.IdTipo);
+                var exist = await _tipo_inmueble_repository.GetTipoInmuebleById(
+                    tipo_inmueble.IdTipo);
 
                 if (exist == null)
                 {
                     return StatusCode(
-                        404,$"404: No se puede actualizar. El tipo de inmueble con ID {tipoInmueble.IdTipo} no existe."
+                        404,$"404: No se puede actualizar. El tipo de inmueble con ID {tipo_inmueble.IdTipo} no existe."
                     );
                 }
 
-                exist.Nombre = tipoInmueble.Nombre;
+                exist.Nombre = tipo_inmueble.Nombre;
 
-                var response = await _tipoinmueblerepository.PutTipoInmueble(exist);
+                var response = await _tipo_inmueble_repository.PutTipoInmueble(exist);
 
                 return StatusCode(200, response);
             }
@@ -174,13 +174,13 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _tipoinmueblerepository.GetTipoInmuebleById(id);
+                var exist = await _tipo_inmueble_repository.GetTipoInmuebleById(id);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. El tipo de inmueble con ID {id} no existe.");
                 }
 
-                var response = await _tipoinmueblerepository.DeleteTipoInmueble(exist);
+                var response = await _tipo_inmueble_repository.DeleteTipoInmueble(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)

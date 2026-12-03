@@ -23,7 +23,7 @@ namespace rever.Models
         public required string Correo { get; set; }
 
         [Required(ErrorMessage = "La contraseña es obligatoria.")]
-        [StringLength(255, MinimumLength = 8)]
+        [StringLength(255, MinimumLength = 8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
         [DataType(DataType.Password)]
         [Column("contraseña")]
         public required string Contraseña { get; set; }
@@ -47,6 +47,20 @@ namespace rever.Models
 
         [Column("token_confirmacion")]
         public string? TokenConfirmacion { get; set; }
+
+        [StringLength(500)]
+        [Column("foto_perfil_url")]
+        public string? FotoPerfilUrl { get; set; }
+
+        [StringLength(100)]
+        [Column("token_recuperacion")]
+        public string? TokenRecuperacion { get; set; }
+
+        [Column("token_expiracion")]
+        public DateTime? TokenExpiracion { get; set; }
+
+        [Column("activo")]
+        public bool Activo { get; set; } = true;
 
         [ForeignKey("IdRol")]
         public Rol? Rol { get; set; }

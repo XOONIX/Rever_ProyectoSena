@@ -17,11 +17,13 @@ namespace rever.Controllers
     [Authorize(Roles = "1,2")]
     public class InmuebleController : ControllerBase
     {
-        private readonly IInmuebleRepository _inmueblerepository;
+        private readonly IInmuebleRepository _inmueble_repository;
+        private readonly IFavoritoRepository? _favorito_repository;
 
-        public InmuebleController(IInmuebleRepository repository)
+        public InmuebleController(IInmuebleRepository repository, IFavoritoRepository? favorito_repository = null)
         {
-            _inmueblerepository = repository;
+            _inmueble_repository = repository;
+            _favorito_repository = favorito_repository;
         }
 
         [HttpGet("listar")]
@@ -33,7 +35,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _inmueblerepository.GetInmueble();
+                var response = await _inmueble_repository.GetInmueble();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron inmuebles registrados.");
@@ -61,7 +63,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _inmueblerepository.GetInmuebleById(id);
+                var response = await _inmueble_repository.GetInmuebleById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró el inmueble con ID {id}.");
@@ -83,10 +85,16 @@ namespace rever.Controllers
                 return StatusCode(400, "400: El ID proporcionado no es válido.");
             }
 
-            var detalle = await _inmueblerepository.GetDetalleAsync(id);
+            var detalle = await _inmueble_repository.GetDetalleAsync(id);
             if (detalle == null)
             {
                 return StatusCode(404, $"404: No se encontró el inmueble con ID {id}.");
+            }
+
+            var id_usuario = obtener_id_usuario_token();
+            if (id_usuario.HasValue && _favorito_repository != null)
+            {
+                detalle.EsFavorito = await _favorito_repository.ExisteFavoritoAsync(id_usuario.Value, id);
             }
 
             return Ok(detalle);
@@ -107,18 +115,18 @@ namespace rever.Controllers
                 }
 
                 // 1. Obtener el ID del usuario autenticado desde el token de forma segura
-                var idUsuarioToken = ObtenerIdUsuarioToken();
+                var id_usuario_token = obtener_id_usuario_token();
 
-                if (!idUsuarioToken.HasValue)
+                if (!id_usuario_token.HasValue)
                 {
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
 
                 // 2. Asignar de forma segura el valor entero extraído (.Value)
-                inmueble.IdUsuario = idUsuarioToken.Value;
+                inmueble.IdUsuario = id_usuario_token.Value;
 
                 // 3. Crear el inmueble a través del repositorio
-                var response = await _inmueblerepository.PostInmueble(inmueble);
+                var response = await _inmueble_repository.PostInmueble(inmueble);
 
                 if (!response)
                 {
@@ -148,13 +156,13 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _inmueblerepository.GetInmuebleById(inmueble.IdInmueble);
+                var exist = await _inmueble_repository.GetInmuebleById(inmueble.IdInmueble);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede actualizar. El inmueble con ID {inmueble.IdInmueble} no existe.");
                 }
 
-                if (!EsDuenoOAdmin(exist.IdUsuario))
+                if (!es_dueno_o_admin(exist.IdUsuario))
                 {
                     return StatusCode(403, "403: No puedes modificar un inmueble que no te pertenece.");
                 }
@@ -177,7 +185,7 @@ namespace rever.Controllers
                 // IdUsuario NO se actualiza aquí — el dueño de un inmueble no debería
                 // poder "regalárselo" a otro usuario cambiando este campo desde el formulario.
 
-                var response = await _inmueblerepository.PutInmueble(exist);
+                var response = await _inmueble_repository.PutInmueble(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -202,18 +210,18 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _inmueblerepository.GetInmuebleById(id);
+                var exist = await _inmueble_repository.GetInmuebleById(id);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. El inmueble con ID {id} no existe.");
                 }
 
-                if (!EsDuenoOAdmin(exist.IdUsuario))
+                if (!es_dueno_o_admin(exist.IdUsuario))
                 {
                     return StatusCode(403, "403: No puedes eliminar un inmueble que no te pertenece.");
                 }
 
-                var response = await _inmueblerepository.DeleteInmueble(exist);
+                var response = await _inmueble_repository.DeleteInmueble(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -226,7 +234,18 @@ namespace rever.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> GetAll()
         {
-            var inmuebles = await _inmueblerepository.GetListadoAsync();
+            var inmuebles = (await _inmueble_repository.GetListadoAsync()).ToList();
+
+            var id_usuario = obtener_id_usuario_token();
+            if (id_usuario.HasValue && _favorito_repository != null && inmuebles.Count > 0)
+            {
+                var ids_favoritos = await _favorito_repository.GetIdsInmueblesFavoritosAsync(id_usuario.Value);
+                foreach (var item in inmuebles)
+                {
+                    item.EsFavorito = ids_favoritos.Contains(item.IdInmueble);
+                }
+            }
+
             return Ok(inmuebles);
         }
 
@@ -238,7 +257,7 @@ namespace rever.Controllers
         {
             try
             {
-                var inmuebles = await _inmueblerepository.GetListadoAdminAsync();
+                var inmuebles = await _inmueble_repository.GetListadoAdminAsync();
                 return Ok(inmuebles);
             }
             catch (Exception ex)
@@ -262,13 +281,15 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID del inmueble o del estado no es válido.");
                 }
 
-                var actualizado = await _inmueblerepository.ActualizarEstadoAsync(id, dto.IdEstado);
+                var actualizado = string.IsNullOrWhiteSpace(dto.ObservacionRechazo)
+                    ? await _inmueble_repository.ActualizarEstadoAsync(id, dto.IdEstado)
+                    : await _inmueble_repository.ActualizarEstadoConObservacionAsync(id, dto.IdEstado, dto.ObservacionRechazo);
                 if (!actualizado)
                 {
                     return StatusCode(404, $"404: No se encontró el inmueble con ID {id}.");
                 }
 
-                return Ok(new { idInmueble = id, idEstado = dto.IdEstado });
+                return Ok(new { idInmueble = id, idEstado = dto.IdEstado, observacionRechazo = dto.ObservacionRechazo });
             }
             catch (ArgumentException ex)
             {
@@ -280,23 +301,23 @@ namespace rever.Controllers
             }
         }
 
-        private int? ObtenerIdUsuarioToken()
+        private int? obtener_id_usuario_token()
         {
             return User.ObtenerIdUsuario();
         }
 
-        private bool EsDuenoOAdmin(int idDuenoDelRecurso)
+        private bool es_dueno_o_admin(int id_dueno_del_recurso)
         {
-            var idUsuarioToken = ObtenerIdUsuarioToken();
+            var id_usuario_token = obtener_id_usuario_token();
 
-            if (!idUsuarioToken.HasValue)
+            if (!id_usuario_token.HasValue)
             {
                 return false;
             }
 
-            var esAdmin = User.EsAdministrador() || User.IsInRole("administrador") || User.IsInRole("Admin");
+            var es_admin = User.EsAdministrador() || User.IsInRole("administrador") || User.IsInRole("Admin");
 
-            return idDuenoDelRecurso == idUsuarioToken.Value || esAdmin;
+            return id_dueno_del_recurso == id_usuario_token.Value || es_admin;
         }
 
         [HttpPost("completo")]
@@ -310,13 +331,13 @@ namespace rever.Controllers
             {
                 // [ApiController] ya responde 400 si fallan los DataAnnotations del DTO
 
-                var idUsuarioToken = ObtenerIdUsuarioToken();
-                if (!idUsuarioToken.HasValue)
+                var id_usuario_token = obtener_id_usuario_token();
+                if (!id_usuario_token.HasValue)
                 {
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
 
-                var response = await _inmueblerepository.PostInmuebleCompleto(dto, idUsuarioToken.Value);
+                var response = await _inmueble_repository.PostInmuebleCompleto(dto, id_usuario_token.Value);
                 if (response == null)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");

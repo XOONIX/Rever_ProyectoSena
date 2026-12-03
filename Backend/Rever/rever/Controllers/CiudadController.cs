@@ -15,11 +15,11 @@ namespace rever.Controllers
     [Authorize(Roles = "1")]
     public class CiudadController : ControllerBase
     {
-        private readonly ICiudadRepository _ciudadrepository;
+        private readonly ICiudadRepository _ciudad_repository;
 
         public CiudadController(ICiudadRepository repository)
         {
-            _ciudadrepository = repository;
+            _ciudad_repository = repository;
         }
 
         [HttpGet]
@@ -32,7 +32,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _ciudadrepository.GetCiudad();
+                var response = await _ciudad_repository.GetCiudad();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron ciudades registradas.");
@@ -61,7 +61,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _ciudadrepository.GetCiudadById(id);
+                var response = await _ciudad_repository.GetCiudadById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró la ciudad con ID {id}.");
@@ -93,7 +93,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos de la ciudad no pueden ser nulos.");
                 }
 
-                var response = await _ciudadrepository.PostCiudad(ciudad);
+                var response = await _ciudad_repository.PostCiudad(ciudad);
                 if (!response)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");
@@ -126,14 +126,14 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _ciudadrepository.GetCiudadById(ciudad.IdCiudad);
+                var exist = await _ciudad_repository.GetCiudadById(ciudad.IdCiudad);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede actualizar. La ciudad con ID {ciudad.IdCiudad} no existe.");
                 }
 
                 exist.Nombre = ciudad.Nombre;
-                var response = await _ciudadrepository.PutCiudad(exist);
+                var response = await _ciudad_repository.PutCiudad(exist);
                 return StatusCode(200, response);
 
             }
@@ -163,13 +163,13 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _ciudadrepository.GetCiudadById(id);
+                var exist = await _ciudad_repository.GetCiudadById(id);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. La ciudad con ID {id} no existe.");
                 }
 
-                var response = await _ciudadrepository.DeleteCiudad(exist);
+                var response = await _ciudad_repository.DeleteCiudad(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)

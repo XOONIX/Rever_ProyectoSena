@@ -55,6 +55,10 @@ namespace rever.Repositories
             exist.IdRol = usuario.IdRol;
             exist.Confirmado = usuario.Confirmado;
             exist.TokenConfirmacion = usuario.TokenConfirmacion;
+            exist.FotoPerfilUrl = usuario.FotoPerfilUrl;
+            exist.TokenRecuperacion = usuario.TokenRecuperacion;
+            exist.TokenExpiracion = usuario.TokenExpiracion;
+            exist.Activo = usuario.Activo;
 
             await _context.SaveChangesAsync();
             return true;

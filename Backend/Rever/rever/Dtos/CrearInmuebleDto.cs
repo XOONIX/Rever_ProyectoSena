@@ -12,7 +12,7 @@ namespace TuProyecto.DTOs
         [Required(ErrorMessage = "La descripción es obligatoria.")]
         public required string Descripcion { get; set; }
 
-        [Range(0, 9999999999.99, ErrorMessage = "El precio debe ser un valor positivo.")]
+        [Range(0, 999999999999999d, ErrorMessage = "El precio debe ser un valor positivo.")]
         public decimal Precio { get; set; }
 
         [Range(1, int.MaxValue, ErrorMessage = "Selecciona un tipo de inmueble válido.")]

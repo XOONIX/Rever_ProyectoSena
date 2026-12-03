@@ -14,11 +14,11 @@ namespace rever.Controllers
     [Authorize(Roles = "1")]
     public class LocalidadController : ControllerBase
     {
-        private readonly ILocalidadRepository _localidadrepository;
+        private readonly ILocalidadRepository _localidad_repository;
 
         public LocalidadController(ILocalidadRepository repository)
         {
-            _localidadrepository = repository;
+            _localidad_repository = repository;
         }
 
         [HttpGet]
@@ -31,7 +31,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _localidadrepository.GetLocalidad();
+                var response = await _localidad_repository.GetLocalidad();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron localidades registradas.");
@@ -60,7 +60,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _localidadrepository.GetLocalidadById(id);
+                var response = await _localidad_repository.GetLocalidadById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró la localidad con ID {id}.");
@@ -92,7 +92,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos de la localidad no pueden ser nulos.");
                 }
 
-                var response = await _localidadrepository.PostLocalidad(localidad);
+                var response = await _localidad_repository.PostLocalidad(localidad);
                 if (!response)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");
@@ -125,7 +125,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _localidadrepository.GetLocalidadById(localidad.IdLocalidad);
+                var exist = await _localidad_repository.GetLocalidadById(localidad.IdLocalidad);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede actualizar. La localidad con ID {localidad.IdLocalidad} no existe.");
@@ -133,7 +133,7 @@ namespace rever.Controllers
 
                 exist.Nombre = localidad.Nombre;
 
-                var response = await _localidadrepository.PutLocalidad(exist);
+                var response = await _localidad_repository.PutLocalidad(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -162,13 +162,13 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _localidadrepository.GetLocalidadById(id);
+                var exist = await _localidad_repository.GetLocalidadById(id);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. La localidad con ID {id} no existe.");
                 }
 
-                var response = await _localidadrepository.DeleteLocalidad(exist);
+                var response = await _localidad_repository.DeleteLocalidad(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)

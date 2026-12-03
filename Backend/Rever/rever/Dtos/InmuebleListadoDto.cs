@@ -19,5 +19,6 @@
         public decimal Latitud { get; set; }
         public decimal Longitud { get; set; }
         public List<string>? Caracteristicas { get; set; }
+        public bool EsFavorito { get; set; }
     }
 }

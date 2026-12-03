@@ -15,11 +15,11 @@ namespace rever.Controllers
     [Authorize(Roles = "1,2,3")]
     public class ContactoController : ControllerBase
     {
-        private readonly IContactoRepository _contactorepository;
+        private readonly IContactoRepository _contacto_repository;
 
         public ContactoController(IContactoRepository repository)
         {
-            _contactorepository = repository;
+            _contacto_repository = repository;
         }
 
         [HttpGet]
@@ -37,7 +37,7 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                var response = await _contactorepository.GetContacto();
+                var response = await _contacto_repository.GetContacto();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron contactos registrados.");
@@ -65,25 +65,25 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _contactorepository.GetContactoById(id);
+                var response = await _contacto_repository.GetContactoById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró un contacto con ID {id}.");
                 }
 
                 // 1. Obtener ID del usuario desde el token de forma segura
-                var idUsuarioToken = User.ObtenerIdUsuario();
+                var id_usuario_token = User.ObtenerIdUsuario();
 
-                if (!idUsuarioToken.HasValue)
+                if (!id_usuario_token.HasValue)
                 {
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
 
                 // 2. Comprobar permisos
-                var esAdmin = User.EsAdministrador();
-                var esParteDelMensaje = response.IdComprador == idUsuarioToken.Value || response.IdVendedor == idUsuarioToken.Value;
+                var es_admin = User.EsAdministrador();
+                var es_parte_del_mensaje = response.IdComprador == id_usuario_token.Value || response.IdVendedor == id_usuario_token.Value;
 
-                if (!esParteDelMensaje && !esAdmin)
+                if (!es_parte_del_mensaje && !es_admin)
                 {
                     return StatusCode(403, "403: No puedes ver un mensaje que no te involucra.");
                 }
@@ -107,18 +107,18 @@ namespace rever.Controllers
                 }
 
                 // 1. Obtener el ID del usuario desde el token de forma segura
-                var idUsuarioToken = User.ObtenerIdUsuario();
+                var id_usuario_token = User.ObtenerIdUsuario();
 
-                if (!idUsuarioToken.HasValue)
+                if (!id_usuario_token.HasValue)
                 {
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
 
                 // 2. El remitente siempre es el usuario autenticado
-                contacto.IdComprador = idUsuarioToken.Value;
+                contacto.IdComprador = id_usuario_token.Value;
                 contacto.Fecha = DateTime.UtcNow;
 
-                var response = await _contactorepository.PostContacto(contacto);
+                var response = await _contacto_repository.PostContacto(contacto);
                 if (!response)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");
@@ -152,7 +152,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _contactorepository.GetContactoById(contacto.IdContacto);
+                var exist = await _contacto_repository.GetContactoById(contacto.IdContacto);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede actualizar. El contacto con ID {contacto.IdContacto} no existe.");
@@ -163,7 +163,7 @@ namespace rever.Controllers
                 exist.IdInmueble = contacto.IdInmueble;
                 exist.Mensaje = contacto.Mensaje;
                 exist.Fecha = contacto.Fecha;
-                var response = await _contactorepository.PutContacto(exist);
+                var response = await _contacto_repository.PutContacto(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -192,7 +192,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID del contacto no es válido.");
                 }
 
-                var exist = await _contactorepository.GetContactoById(id);
+                var exist = await _contacto_repository.GetContactoById(id);
 
                 if (exist == null)
                 {
@@ -202,7 +202,7 @@ namespace rever.Controllers
                     );
                 }
 
-                var response = await _contactorepository.DeleteContacto(exist);
+                var response = await _contacto_repository.DeleteContacto(exist);
 
                 return StatusCode(200, response);
             }

@@ -5,7 +5,7 @@ namespace Extensions
 {
     public interface IEmailService
     {
-        Task SendEmailAsync(string toEmail, string subject, string body);
+        Task SendEmailAsync(string to_email, string subject, string body);
     }
 
     public class EmailService : IEmailService
@@ -17,30 +17,30 @@ namespace Extensions
             _configuration = configuration;
         }
 
-        public async Task SendEmailAsync(string toEmail, string subject, string body)
+        public async Task SendEmailAsync(string to_email, string subject, string body)
         {
             var server = _configuration["SmtpSettings:Server"];
             var port = int.Parse(_configuration["SmtpSettings:Port"] ?? "587");
-            var senderEmail = _configuration["SmtpSettings:SenderEmail"];
-            var senderName = _configuration["SmtpSettings:SenderName"];
+            var sender_email = _configuration["SmtpSettings:SenderEmail"];
+            var sender_name = _configuration["SmtpSettings:SenderName"];
             var password = _configuration["SmtpSettings:Password"];
 
-            using (var smtpClient = new SmtpClient(server, port))
+            using (var smtp_client = new SmtpClient(server, port))
             {
-                smtpClient.Credentials = new NetworkCredential(senderEmail, password);
-                smtpClient.EnableSsl = true;
+                smtp_client.Credentials = new NetworkCredential(sender_email, password);
+                smtp_client.EnableSsl = true;
 
-                var mailMessage = new MailMessage
+                var mail_message = new MailMessage
                 {
-                    From = new MailAddress(senderEmail!, senderName),
+                    From = new MailAddress(sender_email!, sender_name),
                     Subject = subject,
                     Body = body,
                     IsBodyHtml = true 
                 };
 
-                mailMessage.To.Add(toEmail);
+                mail_message.To.Add(to_email);
 
-                await smtpClient.SendMailAsync(mailMessage);
+                await smtp_client.SendMailAsync(mail_message);
             }
         }
     }

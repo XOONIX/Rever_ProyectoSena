@@ -16,7 +16,8 @@ namespace rever.Repositories.Interfaces
         Task<IEnumerable<InmuebleListadoDto>> GetListadoAsync();
         Task<IEnumerable<InmuebleAdminDto>> GetListadoAdminAsync();
         Task<InmuebleDetalleDto?> GetDetalleAsync(int id);
-        Task<Inmueble?> PostInmuebleCompleto(CrearInmuebleDto dto, int idUsuario);
-        Task<bool> ActualizarEstadoAsync(int idInmueble, int idEstado);
+        Task<Inmueble?> PostInmuebleCompleto(CrearInmuebleDto dto, int id_usuario);
+        Task<bool> ActualizarEstadoAsync(int id_inmueble, int id_estado);
+        Task<bool> ActualizarEstadoConObservacionAsync(int id_inmueble, int id_estado, string? observacion_rechazo);
     }
 }

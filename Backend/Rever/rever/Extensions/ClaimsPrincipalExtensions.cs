@@ -27,17 +27,17 @@ namespace rever
         }
 
 
-        /// True si el usuario autenticado es el dueño del recurso (comparando idPropietario)
+        /// True si el usuario autenticado es el dueño del recurso (comparando id_propietario)
         /// o si es administrador. False si no hay token válido.
-        public static bool EsDueñoOAdmin(this ClaimsPrincipal user, int idPropietario)
+        public static bool EsDueñoOAdmin(this ClaimsPrincipal user, int id_propietario)
         {
-            var idUsuarioToken = user.ObtenerIdUsuario();
-            if (!idUsuarioToken.HasValue)
+            var id_usuario_token = user.ObtenerIdUsuario();
+            if (!id_usuario_token.HasValue)
             {
                 return false;
             }
 
-            return idUsuarioToken.Value == idPropietario || user.EsAdministrador();
+            return id_usuario_token.Value == id_propietario || user.EsAdministrador();
         }
     }
 }

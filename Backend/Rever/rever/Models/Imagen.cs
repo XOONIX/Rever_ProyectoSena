@@ -12,7 +12,7 @@ namespace rever.Models
         public int IdImagen { get; set; }
 
         [Required(ErrorMessage = "La URL es obligatoria.")]
-        [StringLength(255)]
+        [StringLength(500)]
         [Column("url")]
         public required string Url { get; set; }
 

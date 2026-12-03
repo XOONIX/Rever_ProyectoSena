@@ -31,46 +31,46 @@ namespace rever.Repositories
             return data;
         }
 
-        public async Task<bool> PostInmueble(Inmueble Inmueble)
+        public async Task<bool> PostInmueble(Inmueble inmueble)
         {
-            await _context.Inmueble.AddAsync(Inmueble);
+            await _context.Inmueble.AddAsync(inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> PutInmueble(Inmueble Inmueble)
+        public async Task<bool> PutInmueble(Inmueble inmueble)
         {
-            var exist = await _context.Inmueble.FirstOrDefaultAsync(x => x.IdInmueble == Inmueble.IdInmueble);
+            var exist = await _context.Inmueble.FirstOrDefaultAsync(x => x.IdInmueble == inmueble.IdInmueble);
             if (exist == null)
             {
                 return false;
             }
 
-            exist.Titulo = Inmueble.Titulo;
-            exist.Descripcion = Inmueble.Descripcion;
-            exist.Precio = Inmueble.Precio;
-            exist.IdTipo = Inmueble.IdTipo;
-            exist.IdModo = Inmueble.IdModo;
-            exist.Direccion = Inmueble.Direccion;
-            exist.IdLocalidad = Inmueble.IdLocalidad;
-            exist.Habitaciones = Inmueble.Habitaciones;
-            exist.Baños = Inmueble.Baños;
-            exist.MetrosCuadrados = Inmueble.MetrosCuadrados;
-            exist.Estrato = Inmueble.Estrato;
-            exist.Pisos = Inmueble.Pisos;
-            exist.Latitud = Inmueble.Latitud;
-            exist.Longitud = Inmueble.Longitud;
-            exist.IdUsuario = Inmueble.IdUsuario;
-            exist.IdEstado = Inmueble.IdEstado;
-            _context.Inmueble.Update(Inmueble);
+            exist.Titulo = inmueble.Titulo;
+            exist.Descripcion = inmueble.Descripcion;
+            exist.Precio = inmueble.Precio;
+            exist.IdTipo = inmueble.IdTipo;
+            exist.IdModo = inmueble.IdModo;
+            exist.Direccion = inmueble.Direccion;
+            exist.IdLocalidad = inmueble.IdLocalidad;
+            exist.Habitaciones = inmueble.Habitaciones;
+            exist.Baños = inmueble.Baños;
+            exist.MetrosCuadrados = inmueble.MetrosCuadrados;
+            exist.Estrato = inmueble.Estrato;
+            exist.Pisos = inmueble.Pisos;
+            exist.Latitud = inmueble.Latitud;
+            exist.Longitud = inmueble.Longitud;
+            exist.IdUsuario = inmueble.IdUsuario;
+            exist.IdEstado = inmueble.IdEstado;
+            _context.Inmueble.Update(inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> DeleteInmueble(Inmueble Inmueble)
+        public async Task<bool> DeleteInmueble(Inmueble inmueble)
         {
             var imagenes = await _context.Imagen
-                .Where(img => img.IdInmueble == Inmueble.IdInmueble)
+                .Where(img => img.IdInmueble == inmueble.IdInmueble)
                 .ToListAsync();
             if (imagenes.Count > 0)
             {
@@ -78,7 +78,7 @@ namespace rever.Repositories
             }
 
             var caracteristicas = await _context.InmuebleCaracteristica
-                .Where(ic => ic.IdInmueble == Inmueble.IdInmueble)
+                .Where(ic => ic.IdInmueble == inmueble.IdInmueble)
                 .ToListAsync();
             if (caracteristicas.Count > 0)
             {
@@ -86,14 +86,30 @@ namespace rever.Repositories
             }
 
             var contactos = await _context.Contacto
-                .Where(c => c.IdInmueble == Inmueble.IdInmueble)
+                .Where(c => c.IdInmueble == inmueble.IdInmueble)
                 .ToListAsync();
             if (contactos.Count > 0)
             {
                 _context.Contacto.RemoveRange(contactos);
             }
 
-            _context.Inmueble.Remove(Inmueble);
+            var favoritos = await _context.Favorito
+                .Where(f => f.IdInmueble == inmueble.IdInmueble)
+                .ToListAsync();
+            if (favoritos.Count > 0)
+            {
+                _context.Favorito.RemoveRange(favoritos);
+            }
+
+            var documentos = await _context.DocumentoInmueble
+                .Where(d => d.IdInmueble == inmueble.IdInmueble)
+                .ToListAsync();
+            if (documentos.Count > 0)
+            {
+                _context.DocumentoInmueble.RemoveRange(documentos);
+            }
+
+            _context.Inmueble.Remove(inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
@@ -102,7 +118,7 @@ namespace rever.Repositories
 
         public async Task<IEnumerable<InmuebleListadoDto>> GetListadoAsync()
         {
-            var idEstadoAprobado = await _context.EstadoPublicacion
+            var id_estado_aprobado = await _context.EstadoPublicacion
                 .Where(e => e.Nombre.ToLower() == "aprobado")
                 .Select(e => (int?)e.IdEstado)
                 .FirstOrDefaultAsync() ?? 2;
@@ -113,7 +129,7 @@ namespace rever.Repositories
                 .Include(i => i.ModoTransaccion)
                 .Include(i => i.Imagenes)
                 .Include(i => i.InmuebleCaracteristicas).ThenInclude(ic => ic.Caracteristica)
-                .Where(i => i.IdEstado == idEstadoAprobado)
+                .Where(i => i.Activo && i.IdEstado == id_estado_aprobado)
                 .Select(i => new InmuebleListadoDto
                 {
                     IdInmueble = i.IdInmueble,
@@ -170,6 +186,8 @@ namespace rever.Repositories
                     NombreVendedor = i.Usuario!.Nombre,
                     TelefonoVendedor = i.Usuario!.Telefono,
                     CorreoVendedor = i.Usuario!.Correo,
+                    FotoPerfilVendedor = i.Usuario!.FotoPerfilUrl,
+                    TotalFavoritos = i.Favoritos.Count(),
                 })
                 .FirstOrDefaultAsync();
         }
@@ -214,6 +232,10 @@ namespace rever.Repositories
                         .ThenBy(img => img.IdImagen)
                         .Select(img => img.Url)
                         .FirstOrDefault(),
+                    ObservacionRechazo = i.ObservacionRechazo,
+                    DocumentosSubidos = i.Documentos.Count(),
+                    DocumentosAprobados = i.Documentos.Count(d => d.EstadoValidacion == "aprobado"),
+                    DocumentosPendientes = i.Documentos.Count(d => d.EstadoValidacion == "pendiente"),
                     Imagenes = i.Imagenes
                         .OrderByDescending(img => img.Portada)
                         .ThenBy(img => img.IdImagen)
@@ -232,57 +254,92 @@ namespace rever.Repositories
                 .ToListAsync();
         }
 
-        public async Task<bool> ActualizarEstadoAsync(int idInmueble, int idEstado)
+        public Task<bool> ActualizarEstadoAsync(int id_inmueble, int id_estado)
         {
-            var estadoExiste = await _context.EstadoPublicacion.AnyAsync(e => e.IdEstado == idEstado);
-            if (!estadoExiste)
+            return ActualizarEstadoConObservacionAsync(id_inmueble, id_estado, null);
+        }
+
+        public async Task<bool> ActualizarEstadoConObservacionAsync(int id_inmueble, int id_estado, string? observacion_rechazo)
+        {
+            var estado = await _context.EstadoPublicacion.FirstOrDefaultAsync(e => e.IdEstado == id_estado);
+            if (estado == null)
             {
-                throw new ArgumentException($"El estado de publicación con ID {idEstado} no existe.");
+                throw new ArgumentException($"El estado de publicación con ID {id_estado} no existe.");
             }
 
-            var inmueble = await _context.Inmueble.FirstOrDefaultAsync(i => i.IdInmueble == idInmueble);
+            var inmueble = await _context.Inmueble.FirstOrDefaultAsync(i => i.IdInmueble == id_inmueble);
             if (inmueble == null)
             {
                 return false;
             }
 
-            inmueble.IdEstado = idEstado;
+            if (string.Equals(estado.Nombre?.Trim(), "aprobado", StringComparison.OrdinalIgnoreCase))
+            {
+                var tipos_obligatorios = await _context.TipoDocumento
+                    .Where(t => t.Activo && t.EsObligatorio)
+                    .Select(t => t.IdTipoDocumento)
+                    .ToListAsync();
+
+                if (tipos_obligatorios.Count > 0)
+                {
+                    var aprobados = await _context.DocumentoInmueble
+                        .Where(d => d.IdInmueble == id_inmueble && d.EstadoValidacion == "aprobado")
+                        .Select(d => d.IdTipoDocumento)
+                        .Distinct()
+                        .ToListAsync();
+
+                    if (tipos_obligatorios.Any(id_tipo => !aprobados.Contains(id_tipo)))
+                    {
+                        throw new ArgumentException("No se puede aprobar el inmueble porque aún tiene documentos obligatorios pendientes o rechazados.");
+                    }
+                }
+
+                inmueble.ObservacionRechazo = null;
+            }
+            else if (observacion_rechazo != null)
+            {
+                inmueble.ObservacionRechazo = string.IsNullOrWhiteSpace(observacion_rechazo)
+                    ? null
+                    : observacion_rechazo.Trim();
+            }
+
+            inmueble.IdEstado = id_estado;
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<Inmueble?> PostInmuebleCompleto(CrearInmuebleDto dto, int idUsuario)
+        public async Task<Inmueble?> PostInmuebleCompleto(CrearInmuebleDto dto, int id_usuario)
         {
-            var caracIds = (dto.CaracteristicasIds ?? new List<int>()).Distinct().ToList();
+            var carac_ids = (dto.CaracteristicasIds ?? new List<int>()).Distinct().ToList();
             var urls = (dto.ImagenesUrls ?? new List<string>())
                 .Where(u => !string.IsNullOrWhiteSpace(u))
                 .Select(u => u.Trim())
                 .ToList();
 
-            if (urls.Any(u => u.Length > 255))
-                throw new ArgumentException("Cada URL de imagen no puede superar los 255 caracteres.");
+            if (urls.Any(u => u.Length > 500))
+                throw new ArgumentException("Cada URL de imagen no puede superar los 500 caracteres.");
 
-            var nuevasCaracteristicas = (dto.NuevasCaracteristicas ?? new List<string>())
+            var nuevas_caracteristicas = (dto.NuevasCaracteristicas ?? new List<string>())
                 .Where(c => !string.IsNullOrWhiteSpace(c))
                 .Select(c => c.Trim())
                 .DistinctBy(c => c.ToLowerInvariant())
                 .ToList();
 
-            if (nuevasCaracteristicas.Any(c => c.Length > 100))
+            if (nuevas_caracteristicas.Any(c => c.Length > 100))
                 throw new ArgumentException("El nombre de una característica no puede superar los 100 caracteres.");
 
             // Validar que la localidad exista (solo lectura, fuera de la transacción)
-            var localidadExiste = await _context.Localidad
+            var localidad_existe = await _context.Localidad
                 .AnyAsync(l => l.IdLocalidad == dto.IdLocalidad);
-            if (!localidadExiste)
+            if (!localidad_existe)
                 throw new ArgumentException("La localidad seleccionada no existe.");
 
             // Validar que las características existan
-            if (caracIds.Count > 0)
+            if (carac_ids.Count > 0)
             {
                 var existentes = await _context.Caracteristica
-                    .CountAsync(c => caracIds.Contains(c.IdCaracteristica));
-                if (existentes != caracIds.Count)
+                    .CountAsync(c => carac_ids.Contains(c.IdCaracteristica));
+                if (existentes != carac_ids.Count)
                     throw new ArgumentException("Una o más características no existen.");
             }
 
@@ -312,52 +369,52 @@ namespace rever.Repositories
                         Estrato = dto.Estrato,
                         Latitud = dto.Latitud,
                         Longitud = dto.Longitud,
-                        IdUsuario = idUsuario,
+                        IdUsuario = id_usuario,
                         IdEstado = 1,
                     };
 
                     _context.Inmueble.Add(inmueble);
                     await _context.SaveChangesAsync();   // aquí se genera IdInmueble
 
-                    var idsFinalesCaracteristicas = new HashSet<int>(caracIds);
+                    var ids_finales_caracteristicas = new HashSet<int>(carac_ids);
 
-                    if (nuevasCaracteristicas.Count > 0)
+                    if (nuevas_caracteristicas.Count > 0)
                     {
-                        var catalogoActual = await _context.Caracteristica.ToListAsync();
-                        var porNombre = catalogoActual
+                        var catalogo_actual = await _context.Caracteristica.ToListAsync();
+                        var por_nombre = catalogo_actual
                             .GroupBy(c => c.Nombre.Trim().ToLowerInvariant())
                             .ToDictionary(g => g.Key, g => g.First().IdCaracteristica);
 
-                        var porCrear = new List<Caracteristica>();
-                        foreach (var nombreRaw in nuevasCaracteristicas)
+                        var por_crear = new List<Caracteristica>();
+                        foreach (var nombre_raw in nuevas_caracteristicas)
                         {
-                            var clave = nombreRaw.ToLowerInvariant();
-                            if (porNombre.TryGetValue(clave, out var idExistente))
+                            var clave = nombre_raw.ToLowerInvariant();
+                            if (por_nombre.TryGetValue(clave, out var id_existente))
                             {
-                                idsFinalesCaracteristicas.Add(idExistente);
+                                ids_finales_caracteristicas.Add(id_existente);
                             }
                             else
                             {
-                                var capitalizado = char.ToUpper(nombreRaw[0]) + nombreRaw.Substring(1);
-                                porCrear.Add(new Caracteristica { Nombre = capitalizado });
+                                var capitalizado = char.ToUpper(nombre_raw[0]) + nombre_raw.Substring(1);
+                                por_crear.Add(new Caracteristica { Nombre = capitalizado });
                             }
                         }
 
-                        if (porCrear.Count > 0)
+                        if (por_crear.Count > 0)
                         {
-                            _context.Caracteristica.AddRange(porCrear);
+                            _context.Caracteristica.AddRange(por_crear);
                             await _context.SaveChangesAsync();
-                            foreach (var creada in porCrear)
+                            foreach (var creada in por_crear)
                             {
-                                idsFinalesCaracteristicas.Add(creada.IdCaracteristica);
+                                ids_finales_caracteristicas.Add(creada.IdCaracteristica);
                             }
                         }
                     }
 
-                    if (idsFinalesCaracteristicas.Count > 0)
+                    if (ids_finales_caracteristicas.Count > 0)
                     {
                         _context.InmuebleCaracteristica.AddRange(
-                            idsFinalesCaracteristicas.Select(id => new InmuebleCaracteristica
+                            ids_finales_caracteristicas.Select(id => new InmuebleCaracteristica
                             {
                                 IdInmueble = inmueble.IdInmueble,
                                 IdCaracteristica = id

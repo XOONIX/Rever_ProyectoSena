@@ -13,11 +13,11 @@ namespace rever.Controllers
     [Authorize (Roles = "1")]
     public class RolController : ControllerBase
     {
-        private readonly IRolRepository _rolrepository;
+        private readonly IRolRepository _rol_repository;
 
         public RolController(IRolRepository repository)
         {
-            _rolrepository = repository;
+            _rol_repository = repository;
         }
 
         [HttpGet]
@@ -35,7 +35,7 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                var response = await _rolrepository.GetRol();
+                var response = await _rol_repository.GetRol();
 
                 if (response == null)
                 {
@@ -71,7 +71,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var exist = await _rolrepository.GetRolById(id);
+                var exist = await _rol_repository.GetRolById(id);
 
                 if (exist == null)
                 {
@@ -106,7 +106,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos del rol no pueden ser nulos.");
                 }
 
-                var response = await _rolrepository.PostRol(rol);
+                var response = await _rol_repository.PostRol(rol);
 
                 if (!response)
                 {
@@ -141,7 +141,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _rolrepository.GetRolById(rol.IdRol);
+                var exist = await _rol_repository.GetRolById(rol.IdRol);
 
                 if (exist == null)
                 {
@@ -149,7 +149,7 @@ namespace rever.Controllers
                 }
 
                 exist.Nombre = rol.Nombre;
-                var response = await _rolrepository.PutRol(exist);
+                var response = await _rol_repository.PutRol(exist);
 
                 return StatusCode(200, response);
             }
@@ -179,7 +179,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _rolrepository.GetRolById(id);
+                var exist = await _rol_repository.GetRolById(id);
 
                 if (exist == null)
                 {
@@ -189,7 +189,7 @@ namespace rever.Controllers
                     );
                 }
 
-                var response = await _rolrepository.DeleteRol(exist);
+                var response = await _rol_repository.DeleteRol(exist);
 
                 return StatusCode(200, response);
             }

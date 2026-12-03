@@ -25,5 +25,8 @@
         public string? NombreVendedor { get; set; }
         public string? TelefonoVendedor { get; set; }
         public string? CorreoVendedor { get; set; }
+        public string? FotoPerfilVendedor { get; set; }
+        public bool EsFavorito { get; set; }
+        public int TotalFavoritos { get; set; }
     }
 }

@@ -289,7 +289,7 @@ namespace rever.Tests.Repositories
             };
 
             // ACT
-            var accion = async () => await repository.PostInmuebleCompleto(dto, idUsuario: 1);
+            var accion = async () => await repository.PostInmuebleCompleto(dto, id_usuario: 1);
 
             // ASSERT
             await accion.Should().ThrowAsync<ArgumentException>()
@@ -315,7 +315,7 @@ namespace rever.Tests.Repositories
             };
 
             // ACT
-            var accion = async () => await repository.PostInmuebleCompleto(dto, idUsuario: 1);
+            var accion = async () => await repository.PostInmuebleCompleto(dto, id_usuario: 1);
 
             // ASSERT
             await accion.Should().ThrowAsync<ArgumentException>()
@@ -352,7 +352,7 @@ namespace rever.Tests.Repositories
             };
 
             // ACT
-            var inmuebleCreado = await repository.PostInmuebleCompleto(dto, idUsuario: 10);
+            var inmuebleCreado = await repository.PostInmuebleCompleto(dto, id_usuario: 10);
 
             // ASSERT
             inmuebleCreado.Should().NotBeNull();
@@ -511,7 +511,7 @@ namespace rever.Tests.Repositories
                 NuevasCaracteristicas = new List<string> { "garaje", "jacuzzi privado", "Jacuzzi Privado" }
             };
 
-            var creado = await repository.PostInmuebleCompleto(dto, idUsuario: 10);
+            var creado = await repository.PostInmuebleCompleto(dto, id_usuario: 10);
 
             creado.Should().NotBeNull();
             var totalCaracteristicas = await context.Caracteristica.CountAsync(TestContext.Current.CancellationToken);
@@ -527,14 +527,14 @@ namespace rever.Tests.Repositories
         }
 
         [Fact]
-        public async Task PostInmuebleCompleto_UrlImagenMayorA255_LanzaArgumentException()
+        public async Task PostInmuebleCompleto_UrlImagenMayorA500_LanzaArgumentException()
         {
             using var context = RepositoryTestHelper.CreateInMemoryContext();
             context.Localidad.Add(new Localidad { IdLocalidad = 1, Nombre = "Centro", IdCiudad = 1 });
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             var repository = new InmuebleRepository(context);
-            var urlLarga = "https://ejemplo.com/" + new string('a', 245);
+            var urlLarga = "https://ejemplo.com/" + new string('a', 495);
             var dto = new CrearInmuebleDto
             {
                 Titulo = "Apartamento",
@@ -544,10 +544,93 @@ namespace rever.Tests.Repositories
                 ImagenesUrls = new List<string> { urlLarga }
             };
 
-            var accion = async () => await repository.PostInmuebleCompleto(dto, idUsuario: 1);
+            var accion = async () => await repository.PostInmuebleCompleto(dto, id_usuario: 1);
 
             await accion.Should().ThrowAsync<ArgumentException>()
-                .WithMessage("Cada URL de imagen no puede superar los 255 caracteres.");
+                .WithMessage("Cada URL de imagen no puede superar los 500 caracteres.");
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoAsync_ConDocumentoObligatorioSinAprobar_LanzaArgumentException()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.EstadoPublicacion.AddRange(
+                new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" },
+                new EstadoPublicacion { IdEstado = 2, Nombre = "aprobado" }
+            );
+            context.TipoDocumento.Add(new TipoDocumento
+            {
+                IdTipoDocumento = 1,
+                Nombre = "Certificado de Tradición y Libertad",
+                EsObligatorio = true,
+                Activo = true
+            });
+            context.Inmueble.Add(CrearInmueble(1));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var accion = async () => await repository.ActualizarEstadoAsync(1, 2);
+
+            await accion.Should().ThrowAsync<ArgumentException>()
+                .WithMessage("No se puede aprobar el inmueble porque aún tiene documentos obligatorios pendientes o rechazados.");
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoConObservacionAsync_DocumentosObligatoriosAprobados_ApruebaYLimpiaObservacion()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.EstadoPublicacion.AddRange(
+                new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" },
+                new EstadoPublicacion { IdEstado = 2, Nombre = "aprobado" },
+                new EstadoPublicacion { IdEstado = 3, Nombre = "rechazado" }
+            );
+            context.TipoDocumento.Add(new TipoDocumento
+            {
+                IdTipoDocumento = 1,
+                Nombre = "Escritura Pública",
+                EsObligatorio = true,
+                Activo = true
+            });
+            var inmueble = CrearInmueble(1);
+            inmueble.ObservacionRechazo = "Faltaban documentos";
+            context.Inmueble.Add(inmueble);
+            context.DocumentoInmueble.Add(new DocumentoInmueble
+            {
+                IdDocumento = 10,
+                IdInmueble = 1,
+                IdTipoDocumento = 1,
+                UrlArchivo = "escritura.pdf",
+                EstadoValidacion = "aprobado"
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = await repository.ActualizarEstadoConObservacionAsync(1, 2, null);
+
+            resultado.Should().BeTrue();
+            var enBd = await context.Inmueble.FirstAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken);
+            enBd.IdEstado.Should().Be(2);
+            enBd.ObservacionRechazo.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task ActualizarEstadoConObservacionAsync_Rechazado_GuardaObservacionRechazo()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            context.EstadoPublicacion.AddRange(
+                new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" },
+                new EstadoPublicacion { IdEstado = 3, Nombre = "rechazado" }
+            );
+            context.Inmueble.Add(CrearInmueble(1));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = await repository.ActualizarEstadoConObservacionAsync(1, 3, "Fotos no corresponden al inmueble");
+
+            resultado.Should().BeTrue();
+            var enBd = await context.Inmueble.FirstAsync(i => i.IdInmueble == 1, cancellationToken: TestContext.Current.CancellationToken);
+            enBd.IdEstado.Should().Be(3);
+            enBd.ObservacionRechazo.Should().Be("Fotos no corresponden al inmueble");
         }
     }
 }

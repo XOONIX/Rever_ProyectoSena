@@ -13,10 +13,10 @@ namespace rever.Controllers
     [Authorize(Roles = "1")]
     public class EstadoPublicacionController : ControllerBase
     {
-        private readonly IEstadoPublicacionRepository _estadopublicacionrepository;
+        private readonly IEstadoPublicacionRepository _estado_publicacion_repository;
         public EstadoPublicacionController(IEstadoPublicacionRepository repository)
         {
-            _estadopublicacionrepository = repository;
+            _estado_publicacion_repository = repository;
         }
 
         [HttpGet]
@@ -29,7 +29,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _estadopublicacionrepository.GetEstadoPublicacion();
+                var response = await _estado_publicacion_repository.GetEstadoPublicacion();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron estados de publicación registrados.");
@@ -58,7 +58,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _estadopublicacionrepository.GetEstadoPublicacionById(id);
+                var response = await _estado_publicacion_repository.GetEstadoPublicacionById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró el estado de publicación con ID {id}.");
@@ -77,7 +77,7 @@ namespace rever.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> CrearEstadoPublicacion([FromBody] EstadoPublicacion estadopublicacion)
+        public async Task<IActionResult> CrearEstadoPublicacion([FromBody] EstadoPublicacion estado_publicacion)
         {
             try
             {
@@ -86,12 +86,12 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                if (estadopublicacion == null)
+                if (estado_publicacion == null)
                 {
                     return StatusCode(400, "400: Los datos del estado de publicación no pueden ser nulos.");
                 }
 
-                var response = await _estadopublicacionrepository.PostEstadoPublicacion(estadopublicacion);
+                var response = await _estado_publicacion_repository.PostEstadoPublicacion(estado_publicacion);
                 if (!response)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");
@@ -110,7 +110,7 @@ namespace rever.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> ActualizarEstadoPublicacion([FromBody] EstadoPublicacion estadopublicacion)
+        public async Task<IActionResult> ActualizarEstadoPublicacion([FromBody] EstadoPublicacion estado_publicacion)
         {
             try
             {
@@ -119,19 +119,19 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                if (estadopublicacion == null || estadopublicacion.IdEstado <= 0)
+                if (estado_publicacion == null || estado_publicacion.IdEstado <= 0)
                 {
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _estadopublicacionrepository.GetEstadoPublicacionById(estadopublicacion.IdEstado);
+                var exist = await _estado_publicacion_repository.GetEstadoPublicacionById(estado_publicacion.IdEstado);
                 if (exist == null)
                 {
-                    return StatusCode(404, $"404: No se puede actualizar. El estado de publicación con ID {estadopublicacion.IdEstado} no existe.");
+                    return StatusCode(404, $"404: No se puede actualizar. El estado de publicación con ID {estado_publicacion.IdEstado} no existe.");
                 }
 
-                exist.Nombre = estadopublicacion.Nombre;
-                var response = await _estadopublicacionrepository.PutEstadoPublicacion(exist);
+                exist.Nombre = estado_publicacion.Nombre;
+                var response = await _estado_publicacion_repository.PutEstadoPublicacion(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -160,7 +160,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID del estado de publicación no es válido.");
                 }
 
-                var exist = await _estadopublicacionrepository.GetEstadoPublicacionById(id);
+                var exist = await _estado_publicacion_repository.GetEstadoPublicacionById(id);
 
                 if (exist == null)
                 {
@@ -170,7 +170,7 @@ namespace rever.Controllers
                     );
                 }
 
-                var response = await _estadopublicacionrepository.DeleteEstadoPublicacion(exist);
+                var response = await _estado_publicacion_repository.DeleteEstadoPublicacion(exist);
 
                 return StatusCode(200, response);
             }

@@ -14,11 +14,11 @@ namespace rever.Controllers
     [Authorize(Roles = "1")]
     public class CaracteristicaController : ControllerBase
     {
-        private readonly ICaracteristicaRepository _caracteristicarepository;
+        private readonly ICaracteristicaRepository _caracteristica_repository;
 
         public CaracteristicaController(ICaracteristicaRepository repository)
         {
-            _caracteristicarepository = repository;
+            _caracteristica_repository = repository;
         }
 
         [HttpGet]
@@ -31,7 +31,7 @@ namespace rever.Controllers
         {
             try
             {
-                var response = await _caracteristicarepository.GetCaracteristica();
+                var response = await _caracteristica_repository.GetCaracteristica();
                 if (response == null)
                 {
                     return StatusCode(404, "404: No se encontraron características registradas.");
@@ -60,7 +60,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                var response = await _caracteristicarepository.GetCaracteristicaById(id);
+                var response = await _caracteristica_repository.GetCaracteristicaById(id);
                 if (response == null)
                 {
                     return StatusCode(404, $"404: No se encontró la característica con ID {id}.");
@@ -92,7 +92,7 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos de la característica no pueden ser nulos.");
                 }
 
-                var response = await _caracteristicarepository.PostCaracteristica(caracteristica);
+                var response = await _caracteristica_repository.PostCaracteristica(caracteristica);
                 if (!response)
                 {
                     return StatusCode(500, "500: Error interno al intentar crear el recurso.");
@@ -125,14 +125,14 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
                 }
 
-                var exist = await _caracteristicarepository.GetCaracteristicaById(caracteristica.IdCaracteristica);
+                var exist = await _caracteristica_repository.GetCaracteristicaById(caracteristica.IdCaracteristica);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede actualizar. La característica con ID {caracteristica.IdCaracteristica} no existe.");
                 }
 
                 exist.Nombre = caracteristica.Nombre;
-                var response = await _caracteristicarepository.PutCaracteristica(exist);
+                var response = await _caracteristica_repository.PutCaracteristica(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)
@@ -161,13 +161,13 @@ namespace rever.Controllers
                     return StatusCode(400, "400: Los datos para eliminar o el ID no son válidos.");
                 }
 
-                var exist = await _caracteristicarepository.GetCaracteristicaById(id);
+                var exist = await _caracteristica_repository.GetCaracteristicaById(id);
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. La característica con ID {id} no existe.");
                 }
 
-                var response = await _caracteristicarepository.DeleteCaracteristica(exist);
+                var response = await _caracteristica_repository.DeleteCaracteristica(exist);
                 return StatusCode(200, response);
             }
             catch (Exception ex)

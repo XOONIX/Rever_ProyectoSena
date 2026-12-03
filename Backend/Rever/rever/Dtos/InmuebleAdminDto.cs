@@ -31,6 +31,10 @@ namespace rever.Dtos
         public string? CorreoPropietario { get; set; }
         public string? TelefonoPropietario { get; set; }
         public string? ImagenUrl { get; set; }
+        public string? ObservacionRechazo { get; set; }
+        public int DocumentosSubidos { get; set; }
+        public int DocumentosAprobados { get; set; }
+        public int DocumentosPendientes { get; set; }
         public List<InmuebleImagenAdminDto> Imagenes { get; set; } = new();
         public List<string> Caracteristicas { get; set; } = new();
     }

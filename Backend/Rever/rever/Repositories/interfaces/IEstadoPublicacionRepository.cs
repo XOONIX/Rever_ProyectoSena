@@ -8,8 +8,8 @@ namespace rever.Repositories.Interfaces
     {
         Task<List<EstadoPublicacion>> GetEstadoPublicacion();
         Task<EstadoPublicacion?> GetEstadoPublicacionById(int id);
-        Task<bool> PostEstadoPublicacion(EstadoPublicacion estadoPublicacion);
-        Task<bool> PutEstadoPublicacion(EstadoPublicacion estadoPublicacion);
-        Task<bool> DeleteEstadoPublicacion(EstadoPublicacion estadoPublicacion);
+        Task<bool> PostEstadoPublicacion(EstadoPublicacion estado_publicacion);
+        Task<bool> PutEstadoPublicacion(EstadoPublicacion estado_publicacion);
+        Task<bool> DeleteEstadoPublicacion(EstadoPublicacion estado_publicacion);
     }
 }

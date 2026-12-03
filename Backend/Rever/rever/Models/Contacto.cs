@@ -25,7 +25,7 @@ namespace rever.Models
 
         [Required(ErrorMessage = "El mensaje es obligatorio.")]
         [MinLength(5)]
-        [Column("mensaje", TypeName = "TEXT")]
+        [Column("mensaje")]
         public string Mensaje { get; set; } = string.Empty;
 
         [Column("fecha")]

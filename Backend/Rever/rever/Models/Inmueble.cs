@@ -17,10 +17,10 @@ namespace rever.Models
         public required string Titulo { get; set; }
 
         [Required(ErrorMessage = "La descripción es obligatoria.")]
-        [Column("descripcion", TypeName = "TEXT")]
+        [Column("descripcion")]
         public required string Descripcion { get; set; }
 
-        [Column("precio", TypeName = "decimal(12,2)")]
+        [Column("precio", TypeName = "decimal(18,2)")]
         public decimal Precio { get; set; }
 
         [Column("id_tipo")]
@@ -79,6 +79,13 @@ namespace rever.Models
         [Column("fecha_publicacion")]
         public DateTime FechaPublicacion { get; set; } = DateTime.Now;
 
+        [StringLength(500)]
+        [Column("observacion_rechazo")]
+        public string? ObservacionRechazo { get; set; }
+
+        [Column("activo")]
+        public bool Activo { get; set; } = true;
+
         [ForeignKey("IdLocalidad")]
         public Localidad? Localidad { get; set; }
 
@@ -99,5 +106,11 @@ namespace rever.Models
 
         [InverseProperty("Inmueble")]
         public ICollection<InmuebleCaracteristica> InmuebleCaracteristicas { get; set; } = new List<InmuebleCaracteristica>();
+
+        [InverseProperty("Inmueble")]
+        public ICollection<DocumentoInmueble> Documentos { get; set; } = new List<DocumentoInmueble>();
+
+        [InverseProperty("Inmueble")]
+        public ICollection<Favorito> Favoritos { get; set; } = new List<Favorito>();
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -64,6 +65,34 @@ namespace rever.Tests.Integration
                          .Returns(Task.CompletedTask);
 
                 services.AddSingleton(mockEmail.Object);
+
+                // Mockear IBlobStorageService para evitar llamadas reales a Azure Storage en tests
+                var blobServiceDescriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(IBlobStorageService));
+                if (blobServiceDescriptor != null)
+                {
+                    services.Remove(blobServiceDescriptor);
+                }
+
+                var mockBlob = new Mock<IBlobStorageService>();
+                mockBlob.Setup(b => b.EstaConfigurado()).Returns(true);
+                mockBlob.Setup(b => b.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>()))
+                        .ReturnsAsync("https://revertest.blob.core.windows.net/imgrever/imagenescasas/test.png");
+                mockBlob.Setup(b => b.SubirImagenEnCarpetaAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()))
+                        .ReturnsAsync((Stream _, string nombre, string? _, string? carpeta) =>
+                            $"https://revertest.blob.core.windows.net/imgrever/{(string.IsNullOrWhiteSpace(carpeta) ? "" : carpeta.Trim('/') + "/")}{Guid.NewGuid():N}_{nombre}");
+                mockBlob.Setup(b => b.EliminarImagenPorUrlAsync(It.IsAny<string?>()))
+                        .Returns(Task.CompletedTask);
+                mockBlob.Setup(b => b.SubirDocumentoPrivadoAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>()))
+                        .ReturnsAsync((Stream _, string nombre, string? _) =>
+                            $"{Guid.NewGuid():N}{Path.GetExtension(nombre)}");
+                mockBlob.Setup(b => b.DescargarDocumentoPrivadoAsync(It.IsAny<string>()))
+                        .ReturnsAsync((string blob) =>
+                            ((Stream)new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 test")), "application/pdf", blob));
+                mockBlob.Setup(b => b.EliminarDocumentoPrivadoAsync(It.IsAny<string?>()))
+                        .Returns(Task.CompletedTask);
+
+                services.AddSingleton(mockBlob.Object);
             });
         }
 

@@ -1,10 +1,15 @@
+using Azure;
+using Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using System;
+using System.IO;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
@@ -15,11 +20,21 @@ namespace rever.Controllers
     [Authorize(Roles = "1,2,3")]
     public class UsuarioController : ControllerBase
     {
-        private readonly IUsuarioRepository _Usuariorrepository;
+        private static readonly string[] extensiones_foto_permitidas = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+        private const long tamano_maximo_foto_bytes = 10 * 1024 * 1024; // 10 MB
 
-        public UsuarioController(IUsuarioRepository repository)
+        private readonly IUsuarioRepository _usuario_repository;
+        private readonly IBlobStorageService? _blob_storage_service;
+        private readonly IConfiguration? _configuration;
+
+        public UsuarioController(
+            IUsuarioRepository repository,
+            IBlobStorageService? blob_storage_service = null,
+            IConfiguration? configuration = null)
         {
-            _Usuariorrepository = repository;
+            _usuario_repository = repository;
+            _configuration = configuration;
+            _blob_storage_service = blob_storage_service ?? (configuration != null ? new BlobStorageService(configuration) : null);
         }
 
         [HttpGet]
@@ -38,7 +53,7 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                var response = await _Usuariorrepository.GetUsuario();
+                var response = await _usuario_repository.GetUsuario();
 
                 if (response == null)
                 {
@@ -63,15 +78,15 @@ namespace rever.Controllers
         {
             try
             {
-                var idUsuarioToken = User.ObtenerIdUsuario();
-                var esadministrador = User.EsAdministrador() || User.IsInRole("administrador");
+                var id_usuario_token = User.ObtenerIdUsuario();
+                var es_administrador = User.EsAdministrador() || User.IsInRole("administrador");
 
                 if (id <= 0)
                 {
                     return StatusCode(400, "400: El ID proporcionado no es válido.");
                 }
 
-                if (id != idUsuarioToken && !esadministrador)
+                if (id != id_usuario_token && !es_administrador)
                 {
                     return StatusCode(403, "403: No puedes ver el perfil de otro usuario.");
                 }
@@ -81,7 +96,7 @@ namespace rever.Controllers
                     return StatusCode(401, "401: Usuario no autenticado.");
                 }
 
-                var exist = await _Usuariorrepository.GetUsuarioById(id);
+                var exist = await _usuario_repository.GetUsuarioById(id);
 
                 if (exist == null)
                 {
@@ -113,22 +128,22 @@ namespace rever.Controllers
                 }
 
                 // 1. Validar que el correo no esté registrado previamente
-                var usuarioExistente = await _Usuariorrepository.GetByEmailWithRolAsync(usuario.Correo);
-                if (usuarioExistente != null)
+                var usuario_existente = await _usuario_repository.GetByEmailWithRolAsync(usuario.Correo);
+                if (usuario_existente != null)
                 {
                     return StatusCode(400, "400: El correo ya se encuentra registrado.");
                 }
 
                 // 2. Verificar si quien hace la petición es administrador
-                bool esadministrador = User.EsAdministrador();
+                bool es_administrador = User.EsAdministrador();
 
-                if (!esadministrador && usuario.IdRol == 1)
+                if (!es_administrador && usuario.IdRol == 1)
                 {
                     return StatusCode(403, "403: No tienes permisos para crear usuarios con rol 1.");
                 }
 
                 // Si tampoco especifica un rol permitido (solo 2 o 3 para usuarios normales)
-                if (!esadministrador && (usuario.IdRol != 2 && usuario.IdRol != 3))
+                if (!es_administrador && (usuario.IdRol != 2 && usuario.IdRol != 3))
                 {
                     return StatusCode(400, "400: Solo se permite la creación de usuarios con rol 2 o 3.");
                 }
@@ -136,7 +151,7 @@ namespace rever.Controllers
                 // 4. Hashear la contraseña ANTES de guardar
                 usuario.Contraseña = BCrypt.Net.BCrypt.HashPassword(usuario.Contraseña);
 
-                var response = await _Usuariorrepository.PostUsuario(usuario);
+                var response = await _usuario_repository.PostUsuario(usuario);
 
                 if (!response)
                 {
@@ -177,7 +192,7 @@ namespace rever.Controllers
                 }
 
                 // 3. Verificar existencia del usuario en la base de datos
-                var exist = await _Usuariorrepository.GetUsuarioById(usuario.IdUsuario);
+                var exist = await _usuario_repository.GetUsuarioById(usuario.IdUsuario);
 
                 if (exist == null)
                 {
@@ -190,12 +205,17 @@ namespace rever.Controllers
                 exist.Telefono = usuario.Telefono;
                 exist.IdRol = usuario.IdRol;
 
+                if (usuario.FotoPerfilUrl != null)
+                {
+                    exist.FotoPerfilUrl = string.IsNullOrWhiteSpace(usuario.FotoPerfilUrl) ? null : usuario.FotoPerfilUrl.Trim();
+                }
+
                 if (!string.IsNullOrWhiteSpace(usuario.Contraseña))
                 {
                     exist.Contraseña = BCrypt.Net.BCrypt.HashPassword(usuario.Contraseña);
                 }
 
-                var response = await _Usuariorrepository.PutUsuario(exist);
+                var response = await _usuario_repository.PutUsuario(exist);
 
                 // Ocultar la contraseña antes de devolver el objeto al cliente
                 exist.Contraseña = null!;
@@ -224,9 +244,9 @@ namespace rever.Controllers
                 }
 
                 // 1. Obtener ID del token de forma segura
-                var idUsuarioToken = User.ObtenerIdUsuario();
+                var id_usuario_token = User.ObtenerIdUsuario();
 
-                if (!idUsuarioToken.HasValue)
+                if (!id_usuario_token.HasValue)
                 {
                     return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
                 }
@@ -237,20 +257,184 @@ namespace rever.Controllers
                     return StatusCode(403, "403: No puedes eliminar la cuenta de otro usuario.");
                 }
 
-                var exist = await _Usuariorrepository.GetUsuarioById(id);
+                var exist = await _usuario_repository.GetUsuarioById(id);
 
                 if (exist == null)
                 {
                     return StatusCode(404, $"404: No se puede eliminar. El usuario con ID {id} no existe.");
                 }
 
-                var response = await _Usuariorrepository.DeleteUsuario(exist);
+                var response = await _usuario_repository.DeleteUsuario(exist);
 
                 return StatusCode(200, response);
             }
             catch (DbUpdateException)
             {
                 return StatusCode(409, "409: No se puede eliminar el usuario porque tiene inmuebles o contactos asociados.");
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "500: Error interno del servidor.");
+            }
+        }
+
+        [HttpPost("{id}/foto")]
+        [RequestSizeLimit(12 * 1024 * 1024)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status502BadGateway)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+        public async Task<IActionResult> SubirFotoPerfil(int id, IFormFile? archivo)
+        {
+            try
+            {
+                if (User.Identity == null || !User.Identity.IsAuthenticated)
+                {
+                    return StatusCode(401, "401: Usuario no autenticado.");
+                }
+
+                if (id <= 0)
+                {
+                    return StatusCode(400, "400: El ID del usuario no es válido.");
+                }
+
+                if (!User.EsDueñoOAdmin(id))
+                {
+                    return StatusCode(403, "403: No puedes modificar la foto de perfil de otro usuario.");
+                }
+
+                if (archivo == null || archivo.Length == 0)
+                {
+                    return StatusCode(400, new { message = "Debes adjuntar una imagen de perfil válida." });
+                }
+
+                if (archivo.Length > tamano_maximo_foto_bytes)
+                {
+                    return StatusCode(400, new { message = "La imagen supera el tamaño máximo permitido de 10 MB." });
+                }
+
+                var extension = Path.GetExtension(archivo.FileName ?? string.Empty).ToLowerInvariant();
+                var tipo_mime = (archivo.ContentType ?? string.Empty).ToLowerInvariant();
+                var es_imagen_valida =
+                    (!string.IsNullOrEmpty(extension) && extensiones_foto_permitidas.Contains(extension)) ||
+                    (string.IsNullOrEmpty(extension) && tipo_mime.StartsWith("image/"));
+
+                if (!es_imagen_valida || (!string.IsNullOrEmpty(tipo_mime) && !tipo_mime.StartsWith("image/")))
+                {
+                    return StatusCode(400, new { message = "Formato no permitido. Usa imágenes JPG, PNG, WEBP, GIF o BMP." });
+                }
+
+                var exist = await _usuario_repository.GetUsuarioById(id);
+                if (exist == null)
+                {
+                    return StatusCode(404, $"404: No se encontró el usuario con ID {id}.");
+                }
+
+                if (_blob_storage_service == null || !_blob_storage_service.EstaConfigurado())
+                {
+                    return StatusCode(503, new
+                    {
+                        message = "Falta configurar Azure Blob Storage en Backend/Rever/rever/appsettings.json (AzureStorage:ConnectionString)."
+                    });
+                }
+
+                var carpeta_perfiles = _configuration?["AzureStorage:CarpetaPerfiles"];
+                if (string.IsNullOrWhiteSpace(carpeta_perfiles))
+                {
+                    carpeta_perfiles = "imagenperfil";
+                }
+
+                await using var stream = archivo.OpenReadStream();
+                var nombre_seguro = string.IsNullOrWhiteSpace(archivo.FileName) ? "perfil.png" : Path.GetFileName(archivo.FileName);
+                var url_generada = await _blob_storage_service.SubirImagenEnCarpetaAsync(
+                    stream,
+                    nombre_seguro,
+                    archivo.ContentType,
+                    carpeta_perfiles);
+
+                if (string.IsNullOrWhiteSpace(url_generada))
+                {
+                    return StatusCode(502, new { message = "Azure Blob Storage no devolvió un enlace válido para la imagen." });
+                }
+
+                if (url_generada.Length > 500)
+                {
+                    return StatusCode(400, new { message = "El enlace generado supera el límite de 500 caracteres." });
+                }
+
+                var foto_anterior = exist.FotoPerfilUrl;
+                exist.FotoPerfilUrl = url_generada;
+                var actualizado = await _usuario_repository.PutUsuario(exist);
+                if (!actualizado)
+                {
+                    return StatusCode(500, "500: No se pudo guardar la foto de perfil.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(foto_anterior) && !string.Equals(foto_anterior, url_generada, StringComparison.OrdinalIgnoreCase))
+                {
+                    await _blob_storage_service.EliminarImagenPorUrlAsync(foto_anterior);
+                }
+
+                return Ok(new { idUsuario = id, fotoPerfilUrl = url_generada });
+            }
+            catch (RequestFailedException)
+            {
+                return StatusCode(502, new { message = "Azure Blob Storage rechazó la subida de la imagen de perfil." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"500: Error interno al subir la foto de perfil: {ex.Message}");
+            }
+        }
+
+        [HttpDelete("{id}/foto")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> EliminarFotoPerfil(int id)
+        {
+            try
+            {
+                if (User.Identity == null || !User.Identity.IsAuthenticated)
+                {
+                    return StatusCode(401, "401: Usuario no autenticado.");
+                }
+
+                if (id <= 0)
+                {
+                    return StatusCode(400, "400: El ID del usuario no es válido.");
+                }
+
+                if (!User.EsDueñoOAdmin(id))
+                {
+                    return StatusCode(403, "403: No puedes eliminar la foto de perfil de otro usuario.");
+                }
+
+                var exist = await _usuario_repository.GetUsuarioById(id);
+                if (exist == null)
+                {
+                    return StatusCode(404, $"404: No se encontró el usuario con ID {id}.");
+                }
+
+                var foto_anterior = exist.FotoPerfilUrl;
+                exist.FotoPerfilUrl = null;
+                var actualizado = await _usuario_repository.PutUsuario(exist);
+                if (!actualizado)
+                {
+                    return StatusCode(500, "500: No se pudo actualizar la foto de perfil.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(foto_anterior) && _blob_storage_service != null)
+                {
+                    await _blob_storage_service.EliminarImagenPorUrlAsync(foto_anterior);
+                }
+
+                return Ok(new { idUsuario = id, fotoPerfilUrl = (string?)null, message = "Foto de perfil eliminada correctamente." });
             }
             catch (Exception)
             {

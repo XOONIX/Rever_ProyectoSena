@@ -58,7 +58,8 @@ namespace rever.Tests.Controllers
             var result = await _sut.Login(null!);
 
             // Assert
-            result.Should().BeOfType<BadRequestObjectResult>();
+            var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+            badRequest.Value.Should().Be("Ingresa tu correo electrónico y contraseña.");
         }
 
         [Fact]
@@ -75,7 +76,67 @@ namespace rever.Tests.Controllers
 
             // Assert
             var unauthorized = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
-            unauthorized.Value.Should().Be("Credenciales inválidas");
+            unauthorized.Value.Should().Be("El correo ingresado no está registrado. Verifica el correo o crea una cuenta nueva.");
+        }
+
+        [Fact]
+        public async Task Login_ContrasenaIncorrecta_RetornaUnauthorized()
+        {
+            // Arrange
+            var passwordEncriptada = BCrypt.Net.BCrypt.HashPassword("Password123");
+            var usuarioDb = new Usuario
+            {
+                IdUsuario = 1,
+                Nombre = "Usuario Test",
+                Telefono = "3001234567",
+                Correo = "test@test.com",
+                Contraseña = passwordEncriptada,
+                Confirmado = true,
+                IdRol = 2
+            };
+
+            var loginDto = new Login { Correo = "test@test.com", Contraseña = "Incorrecta123" };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(loginDto.Correo))
+                .ReturnsAsync(usuarioDb);
+
+            // Act
+            var result = await _sut.Login(loginDto);
+
+            // Assert
+            var unauthorized = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
+            unauthorized.Value.Should().Be("Contraseña incorrecta. Verifica tus datos o recupera tu acceso.");
+        }
+
+        [Fact]
+        public async Task Login_UsuarioNoConfirmadoConContrasenaIncorrecta_RetornaMensajeDeConfirmacion()
+        {
+            // Arrange
+            var passwordEncriptada = BCrypt.Net.BCrypt.HashPassword("Password123");
+            var usuarioDb = new Usuario
+            {
+                IdUsuario = 1,
+                Nombre = "Usuario Test",
+                Telefono = "3001234567",
+                Correo = "test@test.com",
+                Contraseña = passwordEncriptada,
+                Confirmado = false,
+                IdRol = 2
+            };
+
+            var loginDto = new Login { Correo = "test@test.com", Contraseña = "OtraPassword" };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(loginDto.Correo))
+                .ReturnsAsync(usuarioDb);
+
+            // Act
+            var result = await _sut.Login(loginDto);
+
+            // Assert
+            var unauthorized = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
+            unauthorized.Value.Should().Be("Debes confirmar tu cuenta desde el correo que te enviamos antes de iniciar sesión.");
         }
 
         [Fact]
@@ -165,6 +226,7 @@ namespace rever.Tests.Controllers
                     Telefono = "3001234567",
                     Correo = "existente@test.com",
                     Contraseña = "123",
+                    Confirmado = true,
                     IdRol = 2
                 });
 
@@ -174,6 +236,40 @@ namespace rever.Tests.Controllers
             // Assert
             var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
             badRequest.Value.Should().Be("El correo ya se encuentra registrado.");
+        }
+
+        [Fact]
+        public async Task Register_CorreoYaExisteNoConfirmado_RetornaBadRequest()
+        {
+            // Arrange
+            var nuevoUsuario = new Usuario
+            {
+                Nombre = "Test",
+                Telefono = "3001234567",
+                Correo = "pendiente@test.com",
+                Contraseña = "Password123",
+                IdRol = 2
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(nuevoUsuario.Correo))
+                .ReturnsAsync(new Usuario
+                {
+                    IdUsuario = 2,
+                    Nombre = "Pendiente",
+                    Telefono = "3001234567",
+                    Correo = "pendiente@test.com",
+                    Contraseña = "hash",
+                    Confirmado = false,
+                    IdRol = 2
+                });
+
+            // Act
+            var result = await _sut.Register(nuevoUsuario);
+
+            // Assert
+            var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+            badRequest.Value.Should().Be("Este correo ya se encuentra registrado, pero aún no ha sido validado. Revisa tu bandeja de entrada o spam para confirmar tu cuenta.");
         }
 
         [Fact]
@@ -237,6 +333,35 @@ namespace rever.Tests.Controllers
         }
 
         [Fact]
+        public async Task ConfirmEmail_UsuarioYaConfirmado_RedirigeAlreadyConfirmed()
+        {
+            // Arrange
+            var usuario = new Usuario
+            {
+                Nombre = "Test",
+                Telefono = "3001234567",
+                Correo = "test@test.com",
+                Contraseña = "123",
+                IdRol = 2,
+                TokenConfirmacion = null,
+                Confirmado = true
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync("test@test.com"))
+                .ReturnsAsync(usuario);
+
+            // Act
+            var result = await _sut.ConfirmEmail("test@test.com", "cualquier_token");
+
+            // Assert
+            _usuarioRepositoryMock.Verify(r => r.PutUsuario(It.IsAny<Usuario>()), Times.Never);
+
+            var redirect = result.Should().BeOfType<RedirectResult>().Subject;
+            redirect.Url.Should().Contain("already_confirmed=true");
+        }
+
+        [Fact]
         public async Task ConfirmEmail_TokenValido_ConfirmaUsuarioYRedirigeExitoso()
         {
             // Arrange
@@ -273,7 +398,7 @@ namespace rever.Tests.Controllers
         #region Pruebas de ForgotPassword y ResetPassword
 
         [Fact]
-        public async Task ForgotPassword_CorreoNoExiste_RetornaOkSinEnviarCorreo()
+        public async Task ForgotPassword_CorreoNoExiste_RetornaNotFoundSinEnviarCorreo()
         {
             // Arrange
             var dto = new ForgotPasswordDto { Correo = "noexiste@test.com" };
@@ -285,7 +410,8 @@ namespace rever.Tests.Controllers
             var result = await _sut.ForgotPassword(dto);
 
             // Assert
-            result.Should().BeOfType<OkObjectResult>();
+            var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+            notFound.Value.Should().Be("El correo ingresado no está registrado.");
             _emailServiceMock.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
@@ -523,6 +649,65 @@ namespace rever.Tests.Controllers
             _emailServiceMock.Verify(
                 e => e.SendEmailAsync(nuevoAdmin.Correo, "Confirma tu cuenta de Rever", It.IsAny<string>()),
                 Times.Once);
+        }
+
+        [Fact]
+        public async Task Login_UsuarioInactivo_RetornaUnauthorized()
+        {
+            var usuario = new Usuario
+            {
+                IdUsuario = 1,
+                Nombre = "Inactivo",
+                Telefono = "3001234567",
+                Correo = "inactivo@rever.com",
+                Contraseña = BCrypt.Net.BCrypt.HashPassword("Password123"),
+                IdRol = 3,
+                Confirmado = true,
+                Activo = false
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(usuario.Correo))
+                .ReturnsAsync(usuario);
+
+            var result = await _sut.Login(new Login { Correo = usuario.Correo, Contraseña = "Password123" });
+
+            var unauthorized = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
+            unauthorized.Value.Should().Be("Tu cuenta se encuentra desactivada. Contacta al administrador.");
+        }
+
+        [Fact]
+        public async Task ResetPassword_TokenExpirado_RetornaBadRequest()
+        {
+            var dto = new ResetPasswordDto
+            {
+                Correo = "activo@test.com",
+                Token = "token_expirado",
+                NuevaContraseña = "NuevaPassword123"
+            };
+
+            var usuario = new Usuario
+            {
+                IdUsuario = 1,
+                Nombre = "Activo",
+                Telefono = "3001234567",
+                Correo = dto.Correo,
+                Contraseña = "hash",
+                IdRol = 2,
+                Confirmado = true,
+                TokenRecuperacion = "token_expirado",
+                TokenExpiracion = DateTime.UtcNow.AddMinutes(-5)
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync(dto.Correo))
+                .ReturnsAsync(usuario);
+
+            var result = await _sut.ResetPassword(dto);
+
+            var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+            badRequest.Value.Should().Be("El enlace de recuperación ha expirado. Solicita uno nuevo.");
+            _usuarioRepositoryMock.Verify(r => r.PutUsuario(It.IsAny<Usuario>()), Times.Never);
         }
 
         #endregion

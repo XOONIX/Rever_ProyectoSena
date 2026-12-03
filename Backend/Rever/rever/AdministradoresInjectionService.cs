@@ -14,12 +14,12 @@ namespace rever
     {
         public static IServiceCollection AddExternal(this IServiceCollection services, IConfiguration configuration)
         {
-            String connectionString = "";
-            connectionString = configuration["ConnectionStrings:SQLConnectionStrings"] ?? string.Empty;
+            String connection_string = "";
+            connection_string = configuration["ConnectionStrings:SQLConnectionStrings"] ?? string.Empty;
 
             services.AddDbContext<DatabaseService>(options =>
-                options.UseSqlServer(connectionString, sqlOptions =>
-                    sqlOptions.EnableRetryOnFailure(
+                options.UseSqlServer(connection_string, sql_options =>
+                    sql_options.EnableRetryOnFailure(
                         maxRetryCount: 5,
                         maxRetryDelay: TimeSpan.FromSeconds(10),
                         errorNumbersToAdd: null)));
@@ -36,7 +36,12 @@ namespace rever
             services.AddScoped<ICaracteristicaRepository, CaracteristicaRepository>();
             services.AddScoped<IContactoRepository, ContactoRepository>();
             services.AddScoped<IRolRepository, RolRepository>();
+            services.AddScoped<IFavoritoRepository, FavoritoRepository>();
+            services.AddScoped<ITipoDocumentoRepository, TipoDocumentoRepository>();
+            services.AddScoped<IDocumentoInmuebleRepository, DocumentoInmuebleRepository>();
             services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<IBlobStorageService, BlobStorageService>();
+            services.AddHttpClient();
 
             return services;
         }

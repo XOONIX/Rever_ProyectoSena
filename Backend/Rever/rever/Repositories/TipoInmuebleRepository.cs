@@ -28,30 +28,30 @@ namespace rever.Repositories
             return data;
         }
 
-        public async Task<bool> PostTipoInmueble(TipoInmueble tipoInmueble)
+        public async Task<bool> PostTipoInmueble(TipoInmueble tipo_inmueble)
         {
-            await _context.TipoInmueble.AddAsync(tipoInmueble);
+            await _context.TipoInmueble.AddAsync(tipo_inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> PutTipoInmueble(TipoInmueble tipoInmueble)
+        public async Task<bool> PutTipoInmueble(TipoInmueble tipo_inmueble)
         {
-            var exist = await _context.TipoInmueble.FirstOrDefaultAsync(x => x.IdTipo == tipoInmueble.IdTipo);
+            var exist = await _context.TipoInmueble.FirstOrDefaultAsync(x => x.IdTipo == tipo_inmueble.IdTipo);
             if (exist == null)
             {
                 return false;
             }
 
-            exist.Nombre = tipoInmueble.Nombre;
-            _context.TipoInmueble.Update(tipoInmueble);
+            exist.Nombre = tipo_inmueble.Nombre;
+            _context.TipoInmueble.Update(tipo_inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> DeleteTipoInmueble(TipoInmueble tipoInmueble)
+        public async Task<bool> DeleteTipoInmueble(TipoInmueble tipo_inmueble)
         {
-            _context.TipoInmueble.Remove(tipoInmueble);
+            _context.TipoInmueble.Remove(tipo_inmueble);
             await _context.SaveChangesAsync();
             return true;
         }

@@ -18,82 +18,82 @@ namespace rever.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IConfiguration _configuration;
-        private readonly IUsuarioRepository _usuarioRepository;
-        private readonly IEmailService _emailService;
+        private readonly IUsuarioRepository _usuario_repository;
+        private readonly IEmailService _email_service;
         private readonly ILogger<AuthController>? _logger;
 
         public AuthController(
             IConfiguration configuration,
-            IUsuarioRepository usuarioRepository,
-            IEmailService emailService,
+            IUsuarioRepository usuario_repository,
+            IEmailService email_service,
             ILogger<AuthController>? logger = null)
         {
             _configuration = configuration;
-            _usuarioRepository = usuarioRepository;
-            _emailService = emailService;
+            _usuario_repository = usuario_repository;
+            _email_service = email_service;
             _logger = logger;
         }
 
-        private static bool EsUrlLocal(string url) =>
+        private static bool es_url_local(string url) =>
             url.Contains("://localhost", StringComparison.OrdinalIgnoreCase) ||
             url.Contains("://127.0.0.1", StringComparison.OrdinalIgnoreCase);
 
-        private string ObtenerBaseUrlBackend()
+        private string obtener_base_url_backend()
         {
-            var appOrigin = Request.Headers["X-App-Origin"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500") && !EsUrlLocal(appOrigin))
+            var app_origin = Request.Headers["X-App-Origin"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(app_origin) && !app_origin.Contains(":5500") && !es_url_local(app_origin))
             {
-                return appOrigin.TrimEnd('/');
+                return app_origin.TrimEnd('/');
             }
 
-            var codespaceName = Environment.GetEnvironmentVariable("CODESPACE_NAME");
-            if (!string.IsNullOrWhiteSpace(codespaceName))
+            var codespace_name = Environment.GetEnvironmentVariable("CODESPACE_NAME");
+            if (!string.IsNullOrWhiteSpace(codespace_name))
             {
                 var domain = Environment.GetEnvironmentVariable("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN") ?? "app.github.dev";
-                return $"https://{codespaceName}-7015.{domain}";
+                return $"https://{codespace_name}-7015.{domain}";
             }
 
             var origin = Request.Headers.Origin.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(origin) && !origin.Contains(":5500") && !EsUrlLocal(origin))
+            if (!string.IsNullOrWhiteSpace(origin) && !origin.Contains(":5500") && !es_url_local(origin))
             {
                 return origin.TrimEnd('/');
             }
 
             var referer = Request.Headers.Referer.FirstOrDefault();
-            if (Uri.TryCreate(referer, UriKind.Absolute, out var refererUri))
+            if (Uri.TryCreate(referer, UriKind.Absolute, out var referer_uri))
             {
-                var refererBase = refererUri.GetLeftPart(UriPartial.Authority);
-                if (!refererBase.Contains(":5500") && !EsUrlLocal(refererBase))
+                var referer_base = referer_uri.GetLeftPart(UriPartial.Authority);
+                if (!referer_base.Contains(":5500") && !es_url_local(referer_base))
                 {
-                    return refererBase.TrimEnd('/');
+                    return referer_base.TrimEnd('/');
                 }
             }
 
-            var forwardedHost = Request.Headers["X-Forwarded-Host"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(forwardedHost) && !forwardedHost.StartsWith("localhost", StringComparison.OrdinalIgnoreCase))
+            var forwarded_host = Request.Headers["X-Forwarded-Host"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(forwarded_host) && !forwarded_host.StartsWith("localhost", StringComparison.OrdinalIgnoreCase))
             {
-                var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? "https";
-                return $"{forwardedProto}://{forwardedHost}";
+                var forwarded_proto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? "https";
+                return $"{forwarded_proto}://{forwarded_host}";
             }
 
-            if (!string.IsNullOrWhiteSpace(appOrigin) && !appOrigin.Contains(":5500"))
+            if (!string.IsNullOrWhiteSpace(app_origin) && !app_origin.Contains(":5500"))
             {
-                return appOrigin.TrimEnd('/');
+                return app_origin.TrimEnd('/');
             }
 
             return $"{Request.Scheme}://{Request.Host}";
         }
 
-        private string ObtenerBaseUrlFrontend()
+        private string obtener_base_url_frontend()
         {
-            var appOrigin = Request.Headers["X-App-Origin"].FirstOrDefault()
-                            ?? Request.Headers.Origin.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(appOrigin) && appOrigin.Contains(":5500"))
+            var app_origin = Request.Headers["X-App-Origin"].FirstOrDefault()
+                             ?? Request.Headers.Origin.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(app_origin) && app_origin.Contains(":5500"))
             {
-                return $"{appOrigin.TrimEnd('/')}/Frontend/html";
+                return $"{app_origin.TrimEnd('/')}/Frontend/html";
             }
 
-            return $"{ObtenerBaseUrlBackend()}/html";
+            return $"{obtener_base_url_backend()}/html";
         }
 
         [HttpPost("Login")]
@@ -101,24 +101,30 @@ namespace rever.Controllers
         {
             if (login == null || string.IsNullOrWhiteSpace(login.Correo) || string.IsNullOrWhiteSpace(login.Contraseña))
             {
-                return BadRequest("Invalid client request");
+                return BadRequest("Ingresa tu correo electrónico y contraseña.");
             }
 
-            var usuario = await _usuarioRepository.GetByEmailWithRolAsync(login.Correo);
+            var correo = login.Correo.Trim();
+            var usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
             if (usuario == null)
             {
-                return Unauthorized("Credenciales inválidas");
-            }
-
-            bool passwordValida = BCrypt.Net.BCrypt.Verify(login.Contraseña, usuario.Contraseña);
-            if (!passwordValida)
-            {
-                return Unauthorized("Credenciales inválidas");
+                return Unauthorized("El correo ingresado no está registrado. Verifica el correo o crea una cuenta nueva.");
             }
 
             if (!usuario.Confirmado)
             {
                 return Unauthorized("Debes confirmar tu cuenta desde el correo que te enviamos antes de iniciar sesión.");
+            }
+
+            if (!usuario.Activo)
+            {
+                return Unauthorized("Tu cuenta se encuentra desactivada. Contacta al administrador.");
+            }
+
+            bool password_valida = BCrypt.Net.BCrypt.Verify(login.Contraseña, usuario.Contraseña);
+            if (!password_valida)
+            {
+                return Unauthorized("Contraseña incorrecta. Verifica tus datos o recupera tu acceso.");
             }
 
             // Configurar Claims 
@@ -130,76 +136,91 @@ namespace rever.Controllers
                 new Claim("nombre", usuario.Nombre),
             };
 
-            var keyBytes = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured."));
-            var secretKey = new SymmetricSecurityKey(keyBytes);
-            var signingCredentials = new SigningCredentials(secretKey, SecurityAlgorithms.HmacSha256);
+            var key_bytes = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured."));
+            var secret_key = new SymmetricSecurityKey(key_bytes);
+            var signing_credentials = new SigningCredentials(secret_key, SecurityAlgorithms.HmacSha256);
 
-            var tokenOptions = new JwtSecurityToken(
+            var token_options = new JwtSecurityToken(
                 issuer: _configuration["Jwt:Issuer"],
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
                 expires: DateTime.UtcNow.AddMinutes(Convert.ToDouble(_configuration["Jwt:DurationInMinutes"] ?? "60")),
-                signingCredentials: signingCredentials
+                signingCredentials: signing_credentials
             );
 
-            var tokenString = new JwtSecurityTokenHandler().WriteToken(tokenOptions);
+            var token_string = new JwtSecurityTokenHandler().WriteToken(token_options);
 
             return Ok(new
             {
-                Token = tokenString,
-                Expiration = tokenOptions.ValidTo,
+                Token = token_string,
+                Expiration = token_options.ValidTo,
+                FotoPerfilUrl = usuario.FotoPerfilUrl,
             });
         }
 
         [HttpPost("Register")]
-        public async Task<IActionResult> Register([FromBody] Usuario nuevoUsuario)
+        public async Task<IActionResult> Register([FromBody] Usuario nuevo_usuario)
         {
-            if (nuevoUsuario == null || string.IsNullOrWhiteSpace(nuevoUsuario.Correo) || string.IsNullOrWhiteSpace(nuevoUsuario.Contraseña))
+            if (nuevo_usuario == null || string.IsNullOrWhiteSpace(nuevo_usuario.Correo) || string.IsNullOrWhiteSpace(nuevo_usuario.Contraseña))
             {
                 return BadRequest("Datos de usuario inválidos.");
             }
 
-            var existente = await _usuarioRepository.GetByEmailWithRolAsync(nuevoUsuario.Correo);
+            nuevo_usuario.Correo = nuevo_usuario.Correo.Trim();
+            var existente = await _usuario_repository.GetByEmailWithRolAsync(nuevo_usuario.Correo);
+            if (existente != null && !existente.Confirmado)
+            {
+                return BadRequest("Este correo ya se encuentra registrado, pero aún no ha sido validado. Revisa tu bandeja de entrada o spam para confirmar tu cuenta.");
+            }
+
             if (existente != null)
             {
                 return BadRequest("El correo ya se encuentra registrado.");
             }
 
             // Solo se permite auto-registrar comprador (2) o vendedor (3); rol 1 (admin) solo lo crea otro admin
-            bool esAdministrador = User.EsAdministrador();
-            if (!esAdministrador && (nuevoUsuario.IdRol != 2 && nuevoUsuario.IdRol != 3))
+            bool es_administrador = User.EsAdministrador();
+            if (!es_administrador && (nuevo_usuario.IdRol != 2 && nuevo_usuario.IdRol != 3))
             {
                 return BadRequest("Solo se permite la creación de usuarios con rol 2 o 3.");
             }
 
-            string confirmationToken = Guid.NewGuid().ToString();
+            string confirmation_token = Guid.NewGuid().ToString();
 
-            nuevoUsuario.Contraseña = BCrypt.Net.BCrypt.HashPassword(nuevoUsuario.Contraseña);
-            nuevoUsuario.Confirmado = false;
-            nuevoUsuario.TokenConfirmacion = confirmationToken;
+            nuevo_usuario.Contraseña = BCrypt.Net.BCrypt.HashPassword(nuevo_usuario.Contraseña);
+            nuevo_usuario.Confirmado = false;
+            nuevo_usuario.TokenConfirmacion = confirmation_token;
 
-            var guardado = await _usuarioRepository.PostUsuario(nuevoUsuario);
+            var guardado = await _usuario_repository.PostUsuario(nuevo_usuario);
             if (!guardado)
             {
                 return StatusCode(500, "Error interno al crear el usuario.");
             }
 
-            var baseUrlBackend = ObtenerBaseUrlBackend();
-            _logger?.LogInformation("Generando enlace de confirmacion con base URL: {BaseUrl}", baseUrlBackend);
-            string confirmationLink = $"{baseUrlBackend}/api/Auth/ConfirmEmail?email={Uri.EscapeDataString(nuevoUsuario.Correo)}&token={Uri.EscapeDataString(confirmationToken)}";
+            var base_url_backend = obtener_base_url_backend();
+            _logger?.LogInformation("Generando enlace de confirmacion con base URL: {BaseUrl}", base_url_backend);
+            string confirmation_link = $"{base_url_backend}/api/Auth/ConfirmEmail?email={Uri.EscapeDataString(nuevo_usuario.Correo)}&token={Uri.EscapeDataString(confirmation_token)}";
 
-            string emailBody = $@"
+            string email_body = $@"
                 <div style='font-family: Arial, sans-serif; padding: 20px;'>
                     <h2>¡Bienvenido a Rever!</h2>
-                    <p>Hola <b>{nuevoUsuario.Nombre}</b>, gracias por registrarte.</p>
+                    <p>Hola <b>{nuevo_usuario.Nombre}</b>, gracias por registrarte.</p>
                     <p>Por favor confirma tu cuenta haciendo clic en el siguiente botón:</p>
-                    <a href='{confirmationLink}' style='display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;'>Confirmar mi Cuenta</a>
+                    <a href='{confirmation_link}' style='display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;'>Confirmar mi Cuenta</a>
                     <br/><br/>
                     <p><small>Si no creaste esta cuenta, puedes ignorar este mensaje.</small></p>
                 </div>
             ";
 
-            await _emailService.SendEmailAsync(nuevoUsuario.Correo, "Confirma tu cuenta de Rever", emailBody);
+            try
+            {
+                await _email_service.SendEmailAsync(nuevo_usuario.Correo, "Confirma tu cuenta de Rever", email_body);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error al enviar correo de confirmación a {Correo}", nuevo_usuario.Correo);
+                return StatusCode(500, "Tu cuenta fue registrada, pero no se pudo enviar el correo de confirmación. Intenta más tarde o contacta soporte.");
+            }
 
             return Ok(new { message = "Registro exitoso. Revisa tu correo para activar la cuenta." });
         }
@@ -207,16 +228,31 @@ namespace rever.Controllers
         [HttpGet("ConfirmEmail")]
         public async Task<IActionResult> ConfirmEmail([FromQuery] string email, [FromQuery] string token)
         {
-            var usuario = await _usuarioRepository.GetByEmailWithRolAsync(email);
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            {
+                return Redirect("/html/login.html?error=invalid_token");
+            }
 
-            if (usuario == null || usuario.TokenConfirmacion != token)
+            var usuario = await _usuario_repository.GetByEmailWithRolAsync(email.Trim());
+
+            if (usuario == null)
+            {
+                return Redirect("/html/login.html?error=invalid_token");
+            }
+
+            if (usuario.Confirmado)
+            {
+                return Redirect("/html/login.html?already_confirmed=true");
+            }
+
+            if (usuario.TokenConfirmacion != token)
             {
                 return Redirect("/html/login.html?error=invalid_token");
             }
 
             usuario.Confirmado = true;
             usuario.TokenConfirmacion = null;
-            await _usuarioRepository.PutUsuario(usuario);
+            await _usuario_repository.PutUsuario(usuario);
 
             return Redirect("/html/login.html?confirmed=true");
         }
@@ -229,10 +265,11 @@ namespace rever.Controllers
                 return BadRequest("El correo es obligatorio.");
             }
 
-            var usuario = await _usuarioRepository.GetByEmailWithRolAsync(dto.Correo);
+            var correo = dto.Correo.Trim();
+            var usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
             if (usuario == null)
             {
-                return Ok(new { message = "Si el correo está registrado, recibirás un enlace de recuperación." });
+                return NotFound("El correo ingresado no está registrado.");
             }
 
             if (!usuario.Confirmado)
@@ -240,33 +277,43 @@ namespace rever.Controllers
                 return BadRequest("Tu cuenta aún no ha sido activada. Por favor, revisa tu correo y confirma tu cuenta antes de solicitar un cambio de contraseña.");
             }
 
-            string resetToken = Guid.NewGuid().ToString();
-            usuario.TokenConfirmacion = resetToken;
+            string reset_token = Guid.NewGuid().ToString();
+            usuario.TokenConfirmacion = reset_token;
+            usuario.TokenRecuperacion = reset_token;
+            usuario.TokenExpiracion = DateTime.UtcNow.AddHours(1);
 
-            var actualizado = await _usuarioRepository.PutUsuario(usuario);
+            var actualizado = await _usuario_repository.PutUsuario(usuario);
             if (!actualizado)
             {
                 return StatusCode(500, "Error interno al procesar la solicitud.");
             }
 
-            var baseUrlFrontend = ObtenerBaseUrlFrontend();
-            _logger?.LogInformation("Generando enlace de recuperacion con base URL: {BaseUrl}", baseUrlFrontend);
-            string resetLink = $"{baseUrlFrontend}/login.html?reset=true&email={Uri.EscapeDataString(usuario.Correo)}&token={Uri.EscapeDataString(resetToken)}";
+            var base_url_frontend = obtener_base_url_frontend();
+            _logger?.LogInformation("Generando enlace de recuperacion con base URL: {BaseUrl}", base_url_frontend);
+            string reset_link = $"{base_url_frontend}/login.html?reset=true&email={Uri.EscapeDataString(usuario.Correo)}&token={Uri.EscapeDataString(reset_token)}";
 
-            string emailBody = $@"
+            string email_body = $@"
                 <div style='font-family: Arial, sans-serif; padding: 20px;'>
                     <h2>Recuperación de Contraseña - Rever</h2>
                     <p>Hola <b>{usuario.Nombre}</b>, recibimos una solicitud para restablecer tu contraseña.</p>
                     <p>Haz clic en el siguiente botón para crear una nueva contraseña:</p>
-                    <a href='{resetLink}' style='display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;'>Restablecer mi Contraseña</a>
+                    <a href='{reset_link}' style='display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;'>Restablecer mi Contraseña</a>
                     <br/><br/>
                     <p><small>Si no solicitaste este cambio, puedes ignorar este mensaje.</small></p>
                 </div>
             ";
 
-            await _emailService.SendEmailAsync(usuario.Correo, "Recuperación de contraseña - Rever", emailBody);
+            try
+            {
+                await _email_service.SendEmailAsync(usuario.Correo, "Recuperación de contraseña - Rever", email_body);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error al enviar correo de recuperación a {Correo}", usuario.Correo);
+                return StatusCode(500, "No se pudo enviar el correo de recuperación en este momento. Intenta nuevamente más tarde.");
+            }
 
-            return Ok(new { message = "Si el correo está registrado, recibirás un enlace de recuperación." });
+            return Ok(new { message = "Hemos enviado un enlace de recuperación a tu correo." });
         }
 
         [HttpPost("ResetPassword")]
@@ -277,10 +324,11 @@ namespace rever.Controllers
                 return BadRequest("Datos de recuperación inválidos.");
             }
 
-            var usuario = await _usuarioRepository.GetByEmailWithRolAsync(dto.Correo);
+            var correo = dto.Correo.Trim();
+            var usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
             if (usuario == null)
             {
-                return BadRequest("Solicitud de recuperación inválida.");
+                return NotFound("El correo ingresado no está registrado.");
             }
 
             if (!usuario.Confirmado)
@@ -288,15 +336,26 @@ namespace rever.Controllers
                 return BadRequest("Tu cuenta aún no ha sido activada. Por favor, confirma tu correo antes de cambiar la contraseña.");
             }
 
-            if (string.IsNullOrEmpty(usuario.TokenConfirmacion) || usuario.TokenConfirmacion != dto.Token)
+            var token_esperado = !string.IsNullOrEmpty(usuario.TokenRecuperacion)
+                ? usuario.TokenRecuperacion
+                : usuario.TokenConfirmacion;
+
+            if (string.IsNullOrEmpty(token_esperado) || token_esperado != dto.Token)
             {
                 return BadRequest("El enlace de recuperación no es válido o ya fue utilizado.");
             }
 
+            if (usuario.TokenExpiracion.HasValue && usuario.TokenExpiracion.Value < DateTime.UtcNow)
+            {
+                return BadRequest("El enlace de recuperación ha expirado. Solicita uno nuevo.");
+            }
+
             usuario.Contraseña = BCrypt.Net.BCrypt.HashPassword(dto.NuevaContraseña);
             usuario.TokenConfirmacion = null;
+            usuario.TokenRecuperacion = null;
+            usuario.TokenExpiracion = null;
 
-            var actualizado = await _usuarioRepository.PutUsuario(usuario);
+            var actualizado = await _usuario_repository.PutUsuario(usuario);
             if (!actualizado)
             {
                 return StatusCode(500, "Error interno al actualizar la contraseña.");

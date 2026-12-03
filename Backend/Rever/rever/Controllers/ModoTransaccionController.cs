@@ -14,18 +14,18 @@ namespace rever.Controllers
     [Authorize (Roles = "1")]
     public class ModoTransaccionController : ControllerBase
     {
-        private readonly IModoTransaccionRepository _modotransaccionrepository;
+        private readonly IModoTransaccionRepository _modo_transaccion_repository;
 
         public ModoTransaccionController(IModoTransaccionRepository repository)
         {
-            _modotransaccionrepository = repository;
+            _modo_transaccion_repository = repository;
         }
 
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> GetAll()
         {
-            var modos = await _modotransaccionrepository.GetAllAsync();
+            var modos = await _modo_transaccion_repository.GetAllAsync();
             return Ok(modos);
         }
 
@@ -33,7 +33,7 @@ namespace rever.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> GetById(int id)
         {
-            var modo = await _modotransaccionrepository.GetByIdAsync(id);
+            var modo = await _modo_transaccion_repository.GetByIdAsync(id);
             if (modo == null) return NotFound();
             return Ok(modo);
         }
@@ -41,7 +41,7 @@ namespace rever.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(ModoTransaccion modo)
         {
-            var creado = await _modotransaccionrepository.CreateAsync(modo);
+            var creado = await _modo_transaccion_repository.CreateAsync(modo);
             return CreatedAtAction(nameof(GetById), new { id = creado.IdModo }, creado);
         }
 
@@ -49,14 +49,14 @@ namespace rever.Controllers
         public async Task<IActionResult> Update(int id, ModoTransaccion modo)
         {
             if (id != modo.IdModo) return BadRequest();
-            var actualizado = await _modotransaccionrepository.UpdateAsync(modo);
+            var actualizado = await _modo_transaccion_repository.UpdateAsync(modo);
             return Ok(actualizado);
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var eliminado = await _modotransaccionrepository.DeleteAsync(id);
+            var eliminado = await _modo_transaccion_repository.DeleteAsync(id);
             if (!eliminado) return NotFound();
             return NoContent();
         }

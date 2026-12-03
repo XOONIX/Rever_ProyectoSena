@@ -44,8 +44,8 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddExternal(builder.Configuration);
 
 // Registrar autenticación JWT
-var jwtSettings = builder.Configuration.GetSection("Jwt");
-var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
+var jwt_settings = builder.Configuration.GetSection("Jwt");
+var key = Encoding.UTF8.GetBytes(jwt_settings["Key"]!);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -56,21 +56,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings["Issuer"],
-            ValidAudience = jwtSettings["Audience"],
+            ValidIssuer = jwt_settings["Issuer"],
+            ValidAudience = jwt_settings["Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(key)
         };
     });
 
 builder.Services.AddAuthorization();
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                     ?? ["http://localhost:5500", "http://127.0.0.1:5500"];
+var allowed_origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                      ?? ["http://localhost:5500", "http://127.0.0.1:5500"];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("PermitirFrontend", policy =>
     {
-        policy.WithOrigins(allowedOrigins)
+        policy.WithOrigins(allowed_origins)
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -91,17 +91,17 @@ if (Environment.GetEnvironmentVariable("CODESPACES") != "true")
     app.UseHttpsRedirection();
 }
 
-var frontendPath = new[]
+var frontend_path = new[]
 {
     Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "..", "..", "Frontend")),
     Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "Frontend"))
 }.FirstOrDefault(Directory.Exists);
 
-if (frontendPath is not null)
+if (frontend_path is not null)
 {
     app.UseStaticFiles(new StaticFileOptions
     {
-        FileProvider = new PhysicalFileProvider(frontendPath)
+        FileProvider = new PhysicalFileProvider(frontend_path)
     });
 
     app.MapGet("/", () => Results.Redirect("/html/index.html"));

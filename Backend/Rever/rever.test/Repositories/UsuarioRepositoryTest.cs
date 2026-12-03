@@ -190,5 +190,30 @@ namespace rever.Tests.Repositories
             var enBd = await context.Usuario.FirstOrDefaultAsync(u => u.IdUsuario == 1, cancellationToken: TestContext.Current.CancellationToken);
             enBd.Should().BeNull();
         }
+
+        [Fact]
+        public async Task PutUsuario_ActualizaFotoPerfilTokensYActivo()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            var usuario = CrearUsuarioPrueba(1, "foto@rever.com");
+            context.Usuario.Add(usuario);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new UsuarioRepository(context);
+            var modificacion = CrearUsuarioPrueba(1, "foto@rever.com");
+            modificacion.FotoPerfilUrl = "https://rever.blob.core.windows.net/imgrever/imagenperfil/avatar.png";
+            modificacion.TokenRecuperacion = "tok_123";
+            modificacion.TokenExpiracion = DateTime.UtcNow.AddHours(1);
+            modificacion.Activo = false;
+
+            var ok = await repository.PutUsuario(modificacion);
+
+            ok.Should().BeTrue();
+            var enBd = await context.Usuario.FirstAsync(u => u.IdUsuario == 1, cancellationToken: TestContext.Current.CancellationToken);
+            enBd.FotoPerfilUrl.Should().Be("https://rever.blob.core.windows.net/imgrever/imagenperfil/avatar.png");
+            enBd.TokenRecuperacion.Should().Be("tok_123");
+            enBd.TokenExpiracion.Should().NotBeNull();
+            enBd.Activo.Should().BeFalse();
+        }
     }
 }

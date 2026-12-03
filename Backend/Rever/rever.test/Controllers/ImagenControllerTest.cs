@@ -1,10 +1,16 @@
+using Azure;
+using Extensions;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using rever.Controllers;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using rever.Tests.Helpers;
+using System.IO;
+using System.Text;
 using Xunit;
 
 namespace rever.Tests.Controllers
@@ -525,6 +531,216 @@ namespace rever.Tests.Controllers
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(500);
             objectResult.Value.Should().Be("500: Error interno del servidor.");
+        }
+
+        [Fact]
+        public async Task DeleteImagen_ConBlobService_InvocaEliminacionEnBlobStorage()
+        {
+            // --- ARRANGE ---
+            int idBorrar = 2;
+            var urlEsperada = "https://reverimg.blob.core.windows.net/imagenes/foto123.png";
+            var imagenExistente = new Imagen { IdImagen = idBorrar, Url = urlEsperada, IdInmueble = 5 };
+
+            var blobMock = new Mock<IBlobStorageService>();
+            blobMock.Setup(b => b.EliminarImagenPorUrlAsync(urlEsperada)).Returns(Task.CompletedTask);
+
+            var controller = new ImagenController(_imagenRepositoryMock.Object, _inmuebleRepositoryMock.Object, blobMock.Object);
+            ControllerTestHelper.AsignarUsuario(controller, ControllerTestHelper.CrearUsuario(7, ControllerTestHelper.RolUsuario));
+
+            _imagenRepositoryMock
+                .Setup(r => r.GetImagenById(idBorrar))
+                .ReturnsAsync(imagenExistente);
+
+            _inmuebleRepositoryMock
+                .Setup(r => r.GetInmuebleById(5))
+                .ReturnsAsync(CrearInmueble(7));
+
+            _imagenRepositoryMock
+                .Setup(r => r.DeleteImagen(imagenExistente))
+                .ReturnsAsync(true);
+
+            // --- ACT ---
+            var result = await controller.DeleteImagen(idBorrar);
+
+            // --- ASSERT ---
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            blobMock.Verify(b => b.EliminarImagenPorUrlAsync(urlEsperada), Times.Once);
+        }
+
+        #endregion
+
+        #region Pruebas de SubirImagen (POST subir)
+
+        [Fact]
+        public async Task SubirImagen_ArchivoNulo_RetornaBadRequest()
+        {
+            var result = await _sut.SubirImagen(null);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task SubirImagen_SuperaTamanoMaximo_RetornaBadRequest()
+        {
+            var fileMock = new Mock<IFormFile>();
+            fileMock.Setup(f => f.Length).Returns(11 * 1024 * 1024);
+            fileMock.Setup(f => f.FileName).Returns("grande.png");
+            fileMock.Setup(f => f.ContentType).Returns("image/png");
+
+            var result = await _sut.SubirImagen(fileMock.Object);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task SubirImagen_FormatoInvalido_RetornaBadRequest()
+        {
+            var bytes = Encoding.UTF8.GetBytes("no es imagen");
+            using var ms = new MemoryStream(bytes);
+            var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "documento.pdf")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
+
+            var result = await _sut.SubirImagen(formFile);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task SubirImagen_SinAzureStorageConfigurado_Retorna503()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["AzureStorage:ConnectionString"] = "" })
+                .Build();
+            var controller = new ImagenController(_imagenRepositoryMock.Object, _inmuebleRepositoryMock.Object, configuration: config);
+
+            var bytes = new byte[] { 137, 80, 78, 71 };
+            using var ms = new MemoryStream(bytes);
+            var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "foto.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await controller.SubirImagen(formFile);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(503);
+        }
+
+        [Fact]
+        public async Task SubirImagen_ValidaConAzureBlobStorage_RetornaOkConUrl()
+        {
+            var urlEsperada = "https://reverimg.blob.core.windows.net/imagenes/apartamento.png";
+            var blobMock = new Mock<IBlobStorageService>();
+            blobMock.Setup(b => b.EstaConfigurado()).Returns(true);
+            blobMock.Setup(b => b.SubirImagenAsync(It.IsAny<Stream>(), "apartamento.png", "image/png"))
+                    .ReturnsAsync(urlEsperada);
+
+            var controller = new ImagenController(
+                _imagenRepositoryMock.Object,
+                _inmuebleRepositoryMock.Object,
+                blobMock.Object);
+
+            var bytes = new byte[] { 137, 80, 78, 71 };
+            using var ms = new MemoryStream(bytes);
+            var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "apartamento.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await controller.SubirImagen(formFile);
+
+            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+            var json = System.Text.Json.JsonSerializer.Serialize(okResult.Value);
+            json.Should().Contain(urlEsperada);
+        }
+
+        [Fact]
+        public async Task SubirImagen_ErrorDeAzure_Retorna502()
+        {
+            var blobMock = new Mock<IBlobStorageService>();
+            blobMock.Setup(b => b.EstaConfigurado()).Returns(true);
+            blobMock.Setup(b => b.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>()))
+                    .ThrowsAsync(new RequestFailedException(403, "Acceso denegado"));
+
+            var controller = new ImagenController(
+                _imagenRepositoryMock.Object,
+                _inmuebleRepositoryMock.Object,
+                blobMock.Object);
+
+            var bytes = new byte[] { 137, 80, 78, 71 };
+            using var ms = new MemoryStream(bytes);
+            var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "apartamento.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await controller.SubirImagen(formFile);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(502);
+        }
+
+        #endregion
+
+        #region Pruebas de BlobStorageService
+
+        [Fact]
+        public void BlobStorageService_EstaConfigurado_RetornaFalseCuandoEstaVacio()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["AzureStorage:ConnectionString"] = "" })
+                .Build();
+            var service = new BlobStorageService(config);
+
+            service.EstaConfigurado().Should().BeFalse();
+        }
+
+        [Fact]
+        public void BlobStorageService_EstaConfigurado_RetornaTrueCuandoTieneCadena()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["AzureStorage:ConnectionString"] = "DefaultEndpointsProtocol=https;AccountName=reverimg;AccountKey=ZmFrZUtleQ==;EndpointSuffix=core.windows.net"
+                })
+                .Build();
+            var service = new BlobStorageService(config);
+
+            service.EstaConfigurado().Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task BlobStorageService_EliminarImagenPorUrlAsync_NoFallaConConfigVaciaOUrlExterna()
+        {
+            var configVacia = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["AzureStorage:ConnectionString"] = "" })
+                .Build();
+            var serviceSinConfig = new BlobStorageService(configVacia);
+
+            await serviceSinConfig.Invoking(s => s.EliminarImagenPorUrlAsync("https://reverimg.blob.core.windows.net/imagenes/test.png"))
+                .Should().NotThrowAsync();
+
+            var configValida = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["AzureStorage:ConnectionString"] = "DefaultEndpointsProtocol=https;AccountName=reverimg;AccountKey=ZmFrZUtleQ==;EndpointSuffix=core.windows.net",
+                    ["AzureStorage:Container"] = "imagenes"
+                })
+                .Build();
+            var serviceConConfig = new BlobStorageService(configValida);
+
+            await serviceConConfig.Invoking(s => s.EliminarImagenPorUrlAsync("https://externo.com/imagenes/test.png"))
+                .Should().NotThrowAsync();
         }
 
         #endregion

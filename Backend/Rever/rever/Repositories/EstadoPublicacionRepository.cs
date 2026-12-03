@@ -28,30 +28,30 @@ namespace rever.Repositories
             return data;
         }
 
-        public async Task<bool> PostEstadoPublicacion(EstadoPublicacion estadoPublicacion)
+        public async Task<bool> PostEstadoPublicacion(EstadoPublicacion estado_publicacion)
         {
-            await _context.EstadoPublicacion.AddAsync(estadoPublicacion);
+            await _context.EstadoPublicacion.AddAsync(estado_publicacion);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> PutEstadoPublicacion(EstadoPublicacion estadoPublicacion)
+        public async Task<bool> PutEstadoPublicacion(EstadoPublicacion estado_publicacion)
         {
-            var exist = await _context.EstadoPublicacion.FirstOrDefaultAsync(x => x.IdEstado == estadoPublicacion.IdEstado);
+            var exist = await _context.EstadoPublicacion.FirstOrDefaultAsync(x => x.IdEstado == estado_publicacion.IdEstado);
             if (exist == null)
             {
                 return false;
             }
 
-            exist.Nombre = estadoPublicacion.Nombre;
-            _context.EstadoPublicacion.Update(estadoPublicacion);
+            exist.Nombre = estado_publicacion.Nombre;
+            _context.EstadoPublicacion.Update(estado_publicacion);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> DeleteEstadoPublicacion(EstadoPublicacion estadoPublicacion)
+        public async Task<bool> DeleteEstadoPublicacion(EstadoPublicacion estado_publicacion)
         {
-            _context.EstadoPublicacion.Remove(estadoPublicacion);
+            _context.EstadoPublicacion.Remove(estado_publicacion);
             await _context.SaveChangesAsync();
             return true;
         }

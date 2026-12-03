@@ -1,8 +1,13 @@
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
+using System.Text;
+using Extensions;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using rever.Controllers;
 using rever.Models;
@@ -781,6 +786,108 @@ namespace rever.Tests.Controllers
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(500);
             objectResult.Value.Should().Be("500: Error interno del servidor.");
+        }
+
+        #endregion
+
+        #region Pruebas de Foto de Perfil (POST y DELETE {id}/foto)
+
+        [Fact]
+        public async Task SubirFotoPerfil_UsuarioDeOtro_RetornaForbidden()
+        {
+            var bytes = new byte[] { 137, 80, 78, 71 };
+            using var ms = new MemoryStream(bytes);
+            var file = new FormFile(ms, 0, bytes.Length, "archivo", "avatar.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await _sut.SubirFotoPerfil(99, file);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(403);
+        }
+
+        [Fact]
+        public async Task SubirFotoPerfil_FormatoInvalido_RetornaBadRequest()
+        {
+            var bytes = Encoding.UTF8.GetBytes("pdf");
+            using var ms = new MemoryStream(bytes);
+            var file = new FormFile(ms, 0, bytes.Length, "archivo", "doc.pdf")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
+
+            var result = await _sut.SubirFotoPerfil(7, file);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task SubirFotoPerfil_Valida_SubeEnCarpetaImagenPerfilYEliminaAnterior()
+        {
+            var usuario = CrearUsuarioModelo(7);
+            usuario.FotoPerfilUrl = "https://rever.blob.core.windows.net/imgrever/imagenperfil/anterior.png";
+
+            var nuevaUrl = "https://rever.blob.core.windows.net/imgrever/imagenperfil/nueva.png";
+            var blobMock = new Mock<IBlobStorageService>();
+            blobMock.Setup(b => b.EstaConfigurado()).Returns(true);
+            blobMock.Setup(b => b.SubirImagenEnCarpetaAsync(It.IsAny<Stream>(), "avatar.png", "image/png", "imagenperfil"))
+                    .ReturnsAsync(nuevaUrl);
+            blobMock.Setup(b => b.EliminarImagenPorUrlAsync("https://rever.blob.core.windows.net/imgrever/imagenperfil/anterior.png"))
+                    .Returns(Task.CompletedTask);
+
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["AzureStorage:CarpetaPerfiles"] = "imagenperfil" })
+                .Build();
+
+            var controller = new UsuarioController(_repositoryMock.Object, blobMock.Object, config);
+            ControllerTestHelper.AsignarUsuario(controller, ControllerTestHelper.CrearUsuario(7, ControllerTestHelper.RolUsuario));
+
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(usuario);
+            _repositoryMock.Setup(r => r.PutUsuario(It.IsAny<Usuario>())).ReturnsAsync(true);
+
+            var bytes = new byte[] { 137, 80, 78, 71 };
+            using var ms = new MemoryStream(bytes);
+            var file = new FormFile(ms, 0, bytes.Length, "archivo", "avatar.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await controller.SubirFotoPerfil(7, file);
+
+            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+            var json = System.Text.Json.JsonSerializer.Serialize(okResult.Value);
+            json.Should().Contain(nuevaUrl);
+            usuario.FotoPerfilUrl.Should().Be(nuevaUrl);
+            blobMock.Verify(b => b.EliminarImagenPorUrlAsync("https://rever.blob.core.windows.net/imgrever/imagenperfil/anterior.png"), Times.Once);
+        }
+
+        [Fact]
+        public async Task EliminarFotoPerfil_ConFotoExistente_EliminaDeBlobYLimpiaUrl()
+        {
+            var urlAnterior = "https://rever.blob.core.windows.net/imgrever/imagenperfil/avatar.png";
+            var usuario = CrearUsuarioModelo(7);
+            usuario.FotoPerfilUrl = urlAnterior;
+
+            var blobMock = new Mock<IBlobStorageService>();
+            blobMock.Setup(b => b.EliminarImagenPorUrlAsync(urlAnterior)).Returns(Task.CompletedTask);
+
+            var controller = new UsuarioController(_repositoryMock.Object, blobMock.Object);
+            ControllerTestHelper.AsignarUsuario(controller, ControllerTestHelper.CrearUsuario(7, ControllerTestHelper.RolUsuario));
+
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(usuario);
+            _repositoryMock.Setup(r => r.PutUsuario(It.IsAny<Usuario>())).ReturnsAsync(true);
+
+            var result = await controller.EliminarFotoPerfil(7);
+
+            result.Should().BeOfType<OkObjectResult>();
+            usuario.FotoPerfilUrl.Should().BeNull();
+            blobMock.Verify(b => b.EliminarImagenPorUrlAsync(urlAnterior), Times.Once);
         }
 
         #endregion

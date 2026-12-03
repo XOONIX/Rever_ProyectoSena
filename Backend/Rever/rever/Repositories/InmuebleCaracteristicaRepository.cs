@@ -23,32 +23,32 @@ namespace rever.Repositories
             return data;
         }
 
-        public async Task<InmuebleCaracteristica?> GetByIds(int idInmueble, int idCaracteristica)
+        public async Task<InmuebleCaracteristica?> GetByIds(int id_inmueble, int id_caracteristica)
         {
             var data = await _context.InmuebleCaracteristica
-                .FirstOrDefaultAsync(x => x.IdInmueble == idInmueble && x.IdCaracteristica == idCaracteristica);
+                .FirstOrDefaultAsync(x => x.IdInmueble == id_inmueble && x.IdCaracteristica == id_caracteristica);
             return data;
         }
 
-        public async Task<bool> PostInmuebleCaracteristica(InmuebleCaracteristica inmuebleCaracteristica)
+        public async Task<bool> PostInmuebleCaracteristica(InmuebleCaracteristica inmueble_caracteristica)
         {
             var exist = await _context.InmuebleCaracteristica
-                .FirstOrDefaultAsync(x => x.IdInmueble == inmuebleCaracteristica.IdInmueble
-                                        && x.IdCaracteristica == inmuebleCaracteristica.IdCaracteristica);
+                .FirstOrDefaultAsync(x => x.IdInmueble == inmueble_caracteristica.IdInmueble
+                                        && x.IdCaracteristica == inmueble_caracteristica.IdCaracteristica);
 
             if (exist != null)
             {
                 return false;
             }
 
-            await _context.InmuebleCaracteristica.AddAsync(inmuebleCaracteristica);
+            await _context.InmuebleCaracteristica.AddAsync(inmueble_caracteristica);
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public async Task<bool> DeleteInmuebleCaracteristica(InmuebleCaracteristica inmuebleCaracteristica)
+        public async Task<bool> DeleteInmuebleCaracteristica(InmuebleCaracteristica inmueble_caracteristica)
         {
-            _context.InmuebleCaracteristica.Remove(inmuebleCaracteristica);
+            _context.InmuebleCaracteristica.Remove(inmueble_caracteristica);
             await _context.SaveChangesAsync();
             return true;
         }
