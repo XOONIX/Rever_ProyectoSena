@@ -141,6 +141,18 @@ async function solicitar_recuperacion_api(correo) {
     });
 }
 
+const MENSAJE_ENVIO_RECUP_POR_DEFECTO =
+    'Enlace enviado. Revisa tu bandeja de entrada y correo no deseado, y haz clic en el botón del correo para continuar.';
+
+function actualizar_alerta_envio_recup(mensaje, esError = false) {
+    const alertaEnvio = document.querySelector('#vista_enviado .alerta_envio');
+    const textoAlerta = alertaEnvio?.querySelector('span');
+    if (!alertaEnvio || !textoAlerta) return;
+
+    textoAlerta.textContent = mensaje;
+    alertaEnvio.classList.toggle('error', esError);
+}
+
 async function enviar_solicitud_recuperacion(evento) {
     evento.preventDefault();
     const campoCorreo = obtenerRecup('correo_recuperacion');
@@ -175,7 +187,6 @@ async function enviar_solicitud_recuperacion(evento) {
         if (!respuesta.ok) {
             campoCorreo.classList.add('invalido');
             mostrar_error_recup('error_correo', mensaje);
-            mostrar_notificacion(mensaje, 'error');
             campoCorreo.focus();
             return;
         }
@@ -184,14 +195,13 @@ async function enviar_solicitud_recuperacion(evento) {
         const correoDestino = obtenerRecup('correo_destino');
         if (correoDestino) correoDestino.textContent = correo;
 
+        actualizar_alerta_envio_recup(MENSAJE_ENVIO_RECUP_POR_DEFECTO, false);
         iniciar_temporizador_recup();
         cambiar_vista_recup('enviado');
-        mostrar_notificacion(mensaje, 'exito');
     } catch (error) {
         console.error(error);
         const mensajeError = 'Error de conexión al enviar el enlace de recuperación.';
         mostrar_error_recup('error_correo', mensajeError);
-        mostrar_notificacion(mensajeError, 'error');
     } finally {
         ocultar_carga_recup();
     }
@@ -212,15 +222,15 @@ async function reenviar_correo_recuperacion() {
         );
 
         if (!respuesta.ok) {
-            mostrar_notificacion(mensaje, 'error');
+            actualizar_alerta_envio_recup(mensaje, true);
             return;
         }
 
         iniciar_temporizador_recup();
-        mostrar_notificacion('Enviamos un enlace nuevo a tu correo.', 'exito');
+        actualizar_alerta_envio_recup('Enviamos un enlace nuevo a tu correo.', false);
     } catch (error) {
         console.error(error);
-        mostrar_notificacion('Error de conexión al reenviar el enlace.', 'error');
+        actualizar_alerta_envio_recup('Error de conexión al reenviar el enlace.', true);
     } finally {
         ocultar_carga_recup();
     }
@@ -261,7 +271,6 @@ async function actualizar_contrasena_recuperacion(evento) {
     if (!estadoRecuperacion.correo || !estadoRecuperacion.token) {
         const msgInvalido = 'El enlace de recuperación es inválido o incompleto. Solicita uno nuevo.';
         mostrar_error_recup('error_contrasena', msgInvalido);
-        mostrar_notificacion(msgInvalido, 'error');
         return;
     }
 
@@ -299,7 +308,6 @@ async function actualizar_contrasena_recuperacion(evento) {
 
         if (!respuesta.ok) {
             mostrar_error_recup('error_contrasena', mensaje);
-            mostrar_notificacion(mensaje, 'error');
             return;
         }
 
@@ -308,12 +316,10 @@ async function actualizar_contrasena_recuperacion(evento) {
 
         estadoRecuperacion.token = '';
         cambiar_vista_recup('exito');
-        mostrar_notificacion(mensaje, 'exito');
     } catch (error) {
         console.error(error);
         const mensajeError = 'Error de conexión al restablecer la contraseña.';
         mostrar_error_recup('error_contrasena', mensajeError);
-        mostrar_notificacion(mensajeError, 'error');
     } finally {
         ocultar_carga_recup();
     }
@@ -372,8 +378,10 @@ function mostrar_alerta_login(mensaje, tipo = 'error') {
     const alerta = obtenerRecup('alerta_login_general');
     if (!alerta) return;
     alerta.textContent = mensaje;
-    alerta.classList.remove('oculto', 'exito');
-    if (tipo === 'exito') alerta.classList.add('exito');
+    alerta.classList.remove('oculto', 'exito', 'info');
+    if (tipo === 'exito' || tipo === 'info') {
+        alerta.classList.add(tipo);
+    }
 }
 
 function limpiar_alerta_login() {
@@ -381,7 +389,7 @@ function limpiar_alerta_login() {
     if (!alerta) return;
     alerta.textContent = '';
     alerta.classList.add('oculto');
-    alerta.classList.remove('exito');
+    alerta.classList.remove('exito', 'info');
 }
 
 function establecer_error_campo_login(campo, idError, mensaje) {
@@ -434,7 +442,6 @@ if (formularioLogin) {
         }
 
         if (primerCampoInvalido) {
-            mostrar_notificacion('Completa los campos obligatorios antes de iniciar sesión.', 'error');
             primerCampoInvalido.focus();
             return;
         }
@@ -456,7 +463,7 @@ if (formularioLogin) {
             });
 
             if (!response.ok) {
-                const mensajeError = await leer_mensaje_respuesta(response, 'Correo o contraseña incorrectos');
+                const mensajeError = await leer_mensaje_respuesta(response, 'No se pudo iniciar sesión.');
                 throw new Error(mensajeError);
             }
 
@@ -488,7 +495,20 @@ if (formularioLogin) {
                 ? 'No se pudo conectar con el servidor. Verifica que la API esté activa.'
                 : (error.message || 'No se pudo iniciar sesión.');
             mostrar_alerta_login(mensaje, 'error');
-            mostrar_notificacion(mensaje, 'error');
+
+            const mensajeLower = mensaje.toLowerCase();
+            if (mensajeLower.includes('correo') || mensajeLower.includes('cuenta') || mensajeLower.includes('registrado') || mensajeLower.includes('confirmar')) {
+                if (campoCorreoLogin) {
+                    campoCorreoLogin.classList.add('invalido');
+                    campoCorreoLogin.focus();
+                }
+            } else if (mensajeLower.includes('contraseña')) {
+                if (campoContrasenaLogin) {
+                    campoContrasenaLogin.classList.add('invalido');
+                    campoContrasenaLogin.focus();
+                }
+            }
+
             console.error(error);
             botonSubmit.disabled = false;
             botonSubmit.textContent = 'Iniciar Sesión';
@@ -505,10 +525,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const esReset = urlParams.get('reset') === 'true' || (Boolean(emailParam) && Boolean(tokenParam));
 
     if (urlParams.get('confirmed') === 'true') {
-        mostrar_notificacion('¡Tu cuenta ha sido activada con éxito! Ya puedes iniciar sesión.', 'exito');
+        mostrar_alerta_login('¡Tu cuenta ha sido activada con éxito! Ya puedes iniciar sesión.', 'exito');
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
+    } else if (urlParams.get('already_confirmed') === 'true') {
+        mostrar_alerta_login('Tu cuenta ya estaba activada. Ya puedes iniciar sesión.', 'exito');
         globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     } else if (urlParams.get('error') === 'invalid_token') {
-        mostrar_notificacion('El enlace de confirmación no es válido o ya expiró.', 'error');
+        mostrar_alerta_login('El enlace de confirmación no es válido o ya expiró.', 'error');
         globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     } else if (esReset && emailParam && tokenParam) {
         estadoRecuperacion.correo = emailParam;
@@ -534,7 +557,18 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function mostrar_inicio_sesion_gmail() {
-    mostrar_notificacion('Inicio de sesión con Google (función en construcción)', 'info');
+    const mensaje = 'Inicio de sesión con Google (función en construcción).';
+    if (obtenerRecup('alerta_login_general')) {
+        mostrar_alerta_login(mensaje, 'info');
+        return;
+    }
+    if (typeof mostrar_alerta_registro === 'function' && document.getElementById('alerta_registro_general')) {
+        mostrar_alerta_registro(mensaje, 'info');
+        return;
+    }
+    if (typeof mostrar_notificacion === 'function') {
+        mostrar_notificacion(mensaje, 'info');
+    }
 }
 
 function mostrar_olvidaste_contrasena() {

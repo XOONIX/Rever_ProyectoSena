@@ -574,7 +574,7 @@
         </div>
       </section>
 
-      <!-- ── Sección 05: Fotografías (por URL) ── -->
+      <!-- ── Sección 05: Fotografías ── -->
       <section class="seccion_formulario" aria-labelledby="titulo_fotos">
         <div class="seccion_formulario__encabezado">
           <span class="seccion_formulario__paso" aria-hidden="true">05</span>
@@ -584,9 +584,55 @@
         </div>
 
         <div class="seccion_formulario__cuerpo">
+          <!-- Zona arrastrar, seleccionar archivo o pegar del portapapeles -->
+          <div
+            id="zona_carga_fotos"
+            class="zona_carga"
+            tabindex="0"
+            role="button"
+            aria-label="Arrastrar imágenes, seleccionar archivos o pegar desde el portapapeles"
+          >
+            <input
+              type="file"
+              id="input_archivo_foto"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+              multiple
+              class="visualmente_oculto"
+            />
+            <div class="zona_carga__icono" aria-hidden="true">
+              <img src="../assets/iconos/camara.svg" alt="" />
+            </div>
+            <p class="zona_carga__titulo">
+              Arrastra tus imágenes aquí, selecciónalas o pega con <strong>Ctrl + V</strong>
+            </p>
+            <p class="zona_carga__subtitulo">
+              JPG, PNG, WEBP, GIF o BMP (máx. 10 MB por imagen) · Generamos el link público automáticamente
+            </p>
+            <div class="zona_carga__acciones">
+              <button type="button" id="boton_seleccionar_archivos" class="boton_secundario">
+                Seleccionar imágenes
+              </button>
+              <button type="button" id="boton_pegar_portapapeles" class="boton_portapapeles">
+                Pegar del portapapeles
+              </button>
+            </div>
+          </div>
+
+          <!-- Estado de carga y confirmación de subida -->
+          <div id="estado_subida_fotos" class="estado_subida_fotos oculto" role="status" aria-live="polite">
+            <span class="spinner_subida_foto" aria-hidden="true"></span>
+            <span id="texto_estado_subida_fotos">Subiendo imagen...</span>
+          </div>
+
+          <div id="aviso_exito_subida_fotos" class="aviso_exito_subida_fotos oculto" role="status" aria-live="polite">
+            <span class="aviso_exito_subida_fotos__icono" aria-hidden="true">✓</span>
+            <span id="texto_exito_subida_fotos">Las imágenes se subieron con éxito.</span>
+          </div>
+
+          <!-- Opción alternativa: pegar URL directa -->
           <div class="campo_formulario">
             <label class="campo_formulario__etiqueta" for="input_url_foto">
-              URL de la fotografía
+              O ingresa un enlace directo de imagen
             </label>
             <div class="fila_agregar_foto">
               <input
@@ -598,10 +644,10 @@
                 aria-describedby="error_url_foto"
               />
               <button type="button" id="boton_agregar_foto_url" class="boton_secundario">
-                Agregar
+                Agregar link
               </button>
             </div>
-            <p class="campo_formulario__ayuda">Ingresa enlaces públicos http/https (máximo 255 caracteres por URL).</p>
+            <p class="campo_formulario__ayuda">También puedes pegar cualquier URL pública http/https (máximo 255 caracteres).</p>
             <p id="error_url_foto" class="mensaje_error_campo oculto" role="alert"></p>
           </div>
 

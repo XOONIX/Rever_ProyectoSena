@@ -1312,6 +1312,12 @@ table {
   color: #065f46;
 }
 
+.alerta_formulario_general.info {
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e40af;
+}
+
 .campo_entrada::placeholder {
   color: #999;
 }
@@ -1366,44 +1372,6 @@ select.campo_entrada {
 
 select.campo_entrada:focus {
   border-color: #4a90e2;
-}
-
-.campo_entrada.invalido {
-  border-color: #b91c1c;
-  background-color: #fef2f2;
-}
-
-.campo_entrada.valido {
-  border-color: #10b981;
-}
-
-.grupo_campo .mensaje_error,
-.grupo_checkbox .mensaje_error {
-  margin: 0;
-  color: #b91c1c;
-  font-size: 0.78rem;
-  line-height: 1.35;
-}
-
-.grupo_checkbox.invalido .checkmark {
-  border-color: #b91c1c;
-  background-color: #fef2f2;
-}
-
-.alerta_formulario_general {
-  padding: 0.75rem 0.95rem;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  background-color: #fef2f2;
-  color: #991b1b;
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-.alerta_formulario_general.exito {
-  border-color: #a7f3d0;
-  background-color: #ecfdf5;
-  color: #065f46;
 }
 
 select.campo_entrada option[value=""][disabled] {
@@ -4804,6 +4772,12 @@ select.campo_entrada option {
   background: var(--recup_verde_fondo);
   font-size: 0.8rem;
   line-height: 1.45;
+}
+
+.seccion_recuperacion .alerta_envio.error {
+  border-color: #fecaca;
+  color: #991b1b;
+  background: #fef2f2;
 }
 
 .seccion_recuperacion .alerta_envio svg {

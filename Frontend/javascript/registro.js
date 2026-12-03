@@ -35,8 +35,10 @@ function mostrar_alerta_registro(mensaje, tipo = 'error') {
     const alerta = document.getElementById('alerta_registro_general');
     if (!alerta) return;
     alerta.textContent = mensaje;
-    alerta.classList.remove('oculto', 'exito');
-    if (tipo === 'exito') alerta.classList.add('exito');
+    alerta.classList.remove('oculto', 'exito', 'info');
+    if (tipo === 'exito' || tipo === 'info') {
+        alerta.classList.add(tipo);
+    }
 }
 
 function limpiar_alerta_registro() {
@@ -44,7 +46,7 @@ function limpiar_alerta_registro() {
     if (!alerta) return;
     alerta.textContent = '';
     alerta.classList.add('oculto');
-    alerta.classList.remove('exito');
+    alerta.classList.remove('exito', 'info');
 }
 
 async function extraer_mensaje_error_registro(respuesta, fallback) {
@@ -190,7 +192,6 @@ if (formularioRegistro) {
         }
 
         if (primerInvalido) {
-            mostrar_notificacion('Completa correctamente los campos marcados antes de registrarte.', 'error');
             primerInvalido.focus();
             return;
         }
@@ -223,7 +224,6 @@ if (formularioRegistro) {
             }
 
             mostrar_alerta_registro('¡Registro exitoso! Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.', 'exito');
-            mostrar_notificacion('¡Registro exitoso! Revisa tu correo para confirmar tu cuenta.', 'exito');
             formularioRegistro.reset();
             campoConfirmar?.classList.remove('valido');
         } catch (error) {
@@ -231,7 +231,10 @@ if (formularioRegistro) {
                 ? 'No se pudo conectar con el servidor. Verifica que la API esté activa.'
                 : (error.message || 'No se pudo completar el registro.');
             mostrar_alerta_registro(mensaje, 'error');
-            mostrar_notificacion(mensaje, 'error');
+            if (mensaje.toLowerCase().includes('correo') && campoCorreo) {
+                campoCorreo.classList.add('invalido');
+                campoCorreo.focus();
+            }
             console.error(error);
         } finally {
             botonSubmit.disabled = false;

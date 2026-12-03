@@ -67,6 +67,7 @@ const COORDENADAS_LOCALIDADES = {
 const estado_publicar = {
   usuario_actual: null,
   fotos_seleccionadas: [],
+  subiendo_fotos: 0,
   caracteristicas_disponibles: [],
   caracteristicas_seleccionadas: new Set(),
   nuevas_caracteristicas: [],
@@ -1515,55 +1516,325 @@ function renderizar_amenidades() {
 }
 
 /* ──────────────────────────────────────────────────────
-   6. FOTOGRAFÍAS (POR URL)
+   6. FOTOGRAFÍAS (ARRASTRAR, PORTAPAPELES Y URL)
    ────────────────────────────────────────────────────── */
-function agregar_foto_por_url() {
-  const input = document.getElementById('input_url_foto');
-  if (!input) return;
+const TAMANO_MAX_FOTO_BYTES = 10 * 1024 * 1024; // 10 MB
 
-  limpiar_error_campo('input_url_foto', 'error_url_foto');
-  const url = input.value.trim();
-
+function validar_url_imagen(urlRaw) {
+  const url = String(urlRaw || '').trim();
   if (!url) {
-    mostrar_error_campo('input_url_foto', 'error_url_foto', 'Ingresa una URL de imagen.');
-    input.focus();
-    return;
+    return { valida: false, error: 'Ingresa una URL de imagen.' };
   }
-
   if (url.length > 255) {
-    mostrar_error_campo('input_url_foto', 'error_url_foto', 'La URL no puede superar los 255 caracteres.');
-    input.focus();
-    return;
+    return { valida: false, error: 'La URL no puede superar los 255 caracteres.' };
   }
 
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
-    mostrar_error_campo('input_url_foto', 'error_url_foto', 'Ingresa una URL válida (ej. https://ejemplo.com/foto.jpg).');
-    input.focus();
-    return;
+    return { valida: false, error: 'Ingresa una URL válida (ej. https://ejemplo.com/foto.jpg).' };
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    mostrar_error_campo('input_url_foto', 'error_url_foto', 'La URL debe comenzar por http:// o https://.');
-    input.focus();
-    return;
+    return { valida: false, error: 'La URL debe comenzar por http:// o https://.' };
   }
 
   if (estado_publicar.fotos_seleccionadas.includes(url)) {
-    mostrar_error_campo('input_url_foto', 'error_url_foto', 'Esta fotografía ya fue agregada.');
+    return { valida: false, error: 'Esta fotografía ya fue agregada.' };
+  }
+
+  return { valida: true, url };
+}
+
+function agregar_foto_por_url() {
+  const input = document.getElementById('input_url_foto');
+  if (!input) return;
+
+  limpiar_error_campo('input_url_foto', 'error_url_foto');
+  const validacion = validar_url_imagen(input.value);
+
+  if (!validacion.valida) {
+    mostrar_error_campo('input_url_foto', 'error_url_foto', validacion.error);
     input.focus();
     return;
   }
 
-  estado_publicar.fotos_seleccionadas.push(url);
+  estado_publicar.fotos_seleccionadas.push(validacion.url);
   input.value = '';
   renderizar_galeria_fotos();
 }
 
+function mostrar_exito_subida_fotos(mensaje) {
+  const caja = document.getElementById('aviso_exito_subida_fotos');
+  const texto = document.getElementById('texto_exito_subida_fotos');
+  if (!caja || !texto) return;
+
+  texto.textContent = mensaje;
+  caja.classList.remove('oculto');
+}
+
+function ocultar_exito_subida_fotos() {
+  document.getElementById('aviso_exito_subida_fotos')?.classList.add('oculto');
+}
+
+async function copiar_link_portapapeles(url) {
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(url);
+    mostrar_notificacion('Link de la imagen copiado al portapapeles.', 'exito');
+  } catch {
+    const inputUrl = document.getElementById('input_url_foto');
+    if (inputUrl) {
+      inputUrl.value = url;
+      inputUrl.select();
+    }
+    mostrar_notificacion('Link colocado en el campo de URL para copiar.', 'info');
+  }
+}
+
+function actualizar_estado_subida_fotos(mensaje = '') {
+  const contenedor = document.getElementById('estado_subida_fotos');
+  const texto = document.getElementById('texto_estado_subida_fotos');
+  if (!contenedor || !texto) return;
+
+  if (estado_publicar.subiendo_fotos > 0) {
+    texto.textContent = mensaje || 'Subiendo imagen y generando enlace...';
+    contenedor.classList.remove('oculto');
+  } else {
+    contenedor.classList.add('oculto');
+  }
+}
+
+async function subir_archivo_imagen_al_servidor(archivo) {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    cerrar_sesion_publicar();
+    return null;
+  }
+
+  const extension = (archivo.type?.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+  const nombreArchivo =
+    archivo.name && archivo.name.trim() ? archivo.name : `imagen_${Date.now()}.${extension}`;
+
+  const formData = new FormData();
+  formData.append('archivo', archivo, nombreArchivo);
+
+  const respuesta = await fetch(`${API_URL}/Imagen/subir`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (respuesta.status === 401) {
+    cerrar_sesion_publicar();
+    return null;
+  }
+
+  const cuerpoTexto = await respuesta.text();
+  let datos = null;
+  try {
+    datos = JSON.parse(cuerpoTexto);
+  } catch {
+    datos = null;
+  }
+
+  if (!respuesta.ok) {
+    throw new Error(datos?.message || cuerpoTexto || 'No se pudo subir la imagen.');
+  }
+
+  if (!datos?.url) {
+    throw new Error('El servidor no devolvió un enlace para la imagen.');
+  }
+
+  return datos.url;
+}
+
+async function procesar_archivos_imagen(archivos) {
+  const lista = Array.from(archivos || []).filter(Boolean);
+  if (lista.length === 0) return;
+
+  limpiar_error_campo('input_url_foto', 'error_url_foto');
+
+  const validos = [];
+  for (const archivo of lista) {
+    if (!archivo.type || !archivo.type.startsWith('image/')) {
+      mostrar_error_campo('input_url_foto', 'error_url_foto', `"${archivo.name || 'Archivo'}" no es una imagen válida.`);
+      continue;
+    }
+    if (archivo.size > TAMANO_MAX_FOTO_BYTES) {
+      mostrar_error_campo('input_url_foto', 'error_url_foto', `"${archivo.name}" supera el límite de 10 MB.`);
+      continue;
+    }
+    validos.push(archivo);
+  }
+
+  if (validos.length === 0) return;
+
+  ocultar_exito_subida_fotos();
+  estado_publicar.subiendo_fotos += validos.length;
+  let subidasExitosas = 0;
+
+  try {
+    for (let i = 0; i < validos.length; i++) {
+      const etiqueta =
+        validos.length === 1
+          ? 'Subiendo imagen...'
+          : `Subiendo imagen ${i + 1} de ${validos.length}...`;
+      actualizar_estado_subida_fotos(etiqueta);
+
+      try {
+        const urlGenerada = await subir_archivo_imagen_al_servidor(validos[i]);
+        if (urlGenerada && !estado_publicar.fotos_seleccionadas.includes(urlGenerada)) {
+          estado_publicar.fotos_seleccionadas.push(urlGenerada);
+          renderizar_galeria_fotos();
+          subidasExitosas++;
+        }
+      } catch (error) {
+        mostrar_error_campo(
+          'input_url_foto',
+          'error_url_foto',
+          error?.message || 'Error al subir la imagen.'
+        );
+        mostrar_notificacion(error?.message || 'No se pudo subir la imagen.', 'error');
+      } finally {
+        estado_publicar.subiendo_fotos = Math.max(0, estado_publicar.subiendo_fotos - 1);
+      }
+    }
+  } finally {
+    actualizar_estado_subida_fotos();
+  }
+
+  if (subidasExitosas > 0) {
+    const msg =
+      subidasExitosas === 1
+        ? '¡La imagen se subió con éxito!'
+        : subidasExitosas === validos.length
+          ? '¡Todas las imágenes se subieron con éxito!'
+          : `Se subieron ${subidasExitosas} de ${validos.length} imágenes con éxito.`;
+    mostrar_exito_subida_fotos(msg);
+    mostrar_notificacion(msg, 'exito');
+  }
+}
+
+function manejar_drop_fotos(evento) {
+  evento.preventDefault();
+  evento.stopPropagation();
+  document.getElementById('zona_carga_fotos')?.classList.remove('zona_carga--arrastrando');
+
+  const dt = evento.dataTransfer;
+  if (!dt) return;
+
+  if (dt.files && dt.files.length > 0) {
+    void procesar_archivos_imagen(dt.files);
+    return;
+  }
+
+  const urlArrastrada = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split('\n')[0].trim();
+  if (urlArrastrada) {
+    limpiar_error_campo('input_url_foto', 'error_url_foto');
+    const validacion = validar_url_imagen(urlArrastrada);
+    if (validacion.valida) {
+      estado_publicar.fotos_seleccionadas.push(validacion.url);
+      mostrar_exito_subida_fotos('¡La imagen se agregó con éxito!');
+      renderizar_galeria_fotos();
+      mostrar_notificacion('Imagen agregada con éxito.', 'exito');
+    } else {
+      mostrar_error_campo('input_url_foto', 'error_url_foto', validacion.error);
+    }
+  }
+}
+
+function manejar_pegado_portapapeles_evento(evento) {
+  const items = Array.from(evento.clipboardData?.items || []);
+  const archivosImagen = items
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter(Boolean);
+
+  if (archivosImagen.length > 0) {
+    evento.preventDefault();
+    void procesar_archivos_imagen(archivosImagen);
+    return;
+  }
+
+  // Si el foco está en la zona de carga y pega un link directo
+  const zona = document.getElementById('zona_carga_fotos');
+  if (zona && (document.activeElement === zona || zona.contains(document.activeElement))) {
+    const texto = evento.clipboardData?.getData('text/plain')?.trim() || '';
+    if (/^https?:\/\//i.test(texto)) {
+      evento.preventDefault();
+      limpiar_error_campo('input_url_foto', 'error_url_foto');
+      const validacion = validar_url_imagen(texto);
+      if (validacion.valida) {
+        estado_publicar.fotos_seleccionadas.push(validacion.url);
+        mostrar_exito_subida_fotos('¡La imagen se agregó con éxito!');
+        renderizar_galeria_fotos();
+        mostrar_notificacion('Enlace pegado desde el portapapeles.', 'exito');
+      } else {
+        mostrar_error_campo('input_url_foto', 'error_url_foto', validacion.error);
+      }
+    }
+  }
+}
+
+async function pegar_desde_boton_portapapeles() {
+  limpiar_error_campo('input_url_foto', 'error_url_foto');
+
+  if (navigator.clipboard?.read) {
+    try {
+      const items = await navigator.clipboard.read();
+      const archivos = [];
+
+      for (const item of items) {
+        const tipoImagen = item.types.find((t) => t.startsWith('image/'));
+        if (tipoImagen) {
+          const blob = await item.getType(tipoImagen);
+          const ext = tipoImagen.split('/')[1] || 'png';
+          archivos.push(new File([blob], `portapapeles_${Date.now()}.${ext}`, { type: tipoImagen }));
+        }
+      }
+
+      if (archivos.length > 0) {
+        await procesar_archivos_imagen(archivos);
+        return;
+      }
+    } catch {
+      // Si el navegador solicita permiso o bloquea clipboard.read(), intentamos leer texto o indicamos Ctrl+V
+    }
+  }
+
+  if (navigator.clipboard?.readText) {
+    try {
+      const texto = (await navigator.clipboard.readText()).trim();
+      if (/^https?:\/\//i.test(texto)) {
+        const validacion = validar_url_imagen(texto);
+        if (validacion.valida) {
+          estado_publicar.fotos_seleccionadas.push(validacion.url);
+          mostrar_exito_subida_fotos('¡La imagen se agregó con éxito!');
+          renderizar_galeria_fotos();
+          mostrar_notificacion('Enlace agregado desde el portapapeles.', 'exito');
+          return;
+        }
+        mostrar_error_campo('input_url_foto', 'error_url_foto', validacion.error);
+        return;
+      }
+    } catch {
+      // Continuar al aviso de Ctrl+V
+    }
+  }
+
+  document.getElementById('zona_carga_fotos')?.focus();
+  mostrar_notificacion('Copia una imagen y presiona Ctrl + V en esta página para subirla.', 'info');
+}
+
 function eliminar_foto(indice) {
   estado_publicar.fotos_seleccionadas.splice(indice, 1);
+  if (estado_publicar.fotos_seleccionadas.length === 0) {
+    ocultar_exito_subida_fotos();
+  }
   renderizar_galeria_fotos();
 }
 
@@ -1590,6 +1861,7 @@ function renderizar_galeria_fotos() {
             ? `<button type="button" class="galeria_fotos__boton_portada" data-portada-foto="${idx}">Portada</button>`
             : ''
         }
+        <button type="button" class="galeria_fotos__boton_copiar" data-copiar-link-foto="${idx}" title="Copiar link de esta foto">Link</button>
         <button type="button" class="galeria_fotos__boton_eliminar" data-eliminar-foto="${idx}" aria-label="Eliminar foto ${idx + 1}">✕</button>
       </div>
     </li>
@@ -1809,6 +2081,11 @@ function validar_formulario_publicar() {
 async function manejar_envio_formulario(evento) {
   evento.preventDefault();
 
+  if (estado_publicar.subiendo_fotos > 0) {
+    mostrar_notificacion('Espera un momento a que terminen de subirse las fotografías.', 'info');
+    return;
+  }
+
   const usuario = obtener_usuario_desde_token();
   const token = localStorage.getItem('token');
   if (!usuario || !token) {
@@ -1909,6 +2186,10 @@ function cerrar_confirmacion() {
 
   const buscadorAmen = document.getElementById('buscador_amenidades');
   if (buscadorAmen) buscadorAmen.value = '';
+
+  const inputArchivoFoto = document.getElementById('input_archivo_foto');
+  if (inputArchivoFoto) inputArchivoFoto.value = '';
+  ocultar_exito_subida_fotos();
 
   cambiar_modo_direccion('asistente');
   actualizar_visibilidad_campos_via();
@@ -2040,7 +2321,59 @@ function registrar_eventos() {
     }
   });
 
-  // Fotos
+  // Fotos: arrastrar, seleccionar archivo, portapapeles y URL
+  const inputArchivoFoto = document.getElementById('input_archivo_foto');
+  const zonaCargaFotos = document.getElementById('zona_carga_fotos');
+
+  document.getElementById('boton_seleccionar_archivos')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    inputArchivoFoto?.click();
+  });
+
+  document.getElementById('boton_pegar_portapapeles')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void pegar_desde_boton_portapapeles();
+  });
+
+  zonaCargaFotos?.addEventListener('click', (e) => {
+    if (e.target.closest('button') || e.target === inputArchivoFoto) return;
+    inputArchivoFoto?.click();
+  });
+
+  zonaCargaFotos?.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+      e.preventDefault();
+      inputArchivoFoto?.click();
+    }
+  });
+
+  inputArchivoFoto?.addEventListener('change', (e) => {
+    if (e.target.files?.length) {
+      void procesar_archivos_imagen(e.target.files);
+      e.target.value = '';
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach((eventoNombre) => {
+    zonaCargaFotos?.addEventListener(eventoNombre, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      zonaCargaFotos.classList.add('zona_carga--arrastrando');
+    });
+  });
+
+  zonaCargaFotos?.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!zonaCargaFotos.contains(e.relatedTarget)) {
+      zonaCargaFotos.classList.remove('zona_carga--arrastrando');
+    }
+  });
+
+  zonaCargaFotos?.addEventListener('drop', manejar_drop_fotos);
+
+  document.addEventListener('paste', manejar_pegado_portapapeles_evento);
+
   document.getElementById('boton_agregar_foto_url')?.addEventListener('click', agregar_foto_por_url);
   document.getElementById('input_url_foto')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -2059,6 +2392,13 @@ function registrar_eventos() {
     const btnPortada = e.target.closest('[data-portada-foto]');
     if (btnPortada) {
       establecer_portada_foto(Number.parseInt(btnPortada.dataset.portadaFoto, 10));
+      return;
+    }
+    const btnCopiar = e.target.closest('[data-copiar-link-foto]');
+    if (btnCopiar) {
+      const idx = Number.parseInt(btnCopiar.dataset.copiarLinkFoto, 10);
+      const url = estado_publicar.fotos_seleccionadas[idx];
+      if (url) void copiar_link_portapapeles(url);
     }
   });
 }

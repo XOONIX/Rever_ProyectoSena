@@ -269,12 +269,12 @@
               </p>
 
               <!-- Calendario para agendar visita -->
-              <div class="seccion_calendario_visita">
+              <!--<div class="seccion_calendario_visita">
                 <p class="titulo_calendario">Agendar visita</p>
-                <p class="subtitulo_calendario">Selecciona el día y hora para visitar la propiedad</p>
+                <p class="subtitulo_calendario">Selecciona el día y hora para visitar la propiedad</p> -->
 
                 <!-- Navegación del calendario -->
-                <div class="navegacion_calendario">
+                <!--<div class="navegacion_calendario">
                   <button type="button" class="boton_navegacion_calendario" onclick="navegar_mes_calendario(-1)" aria-label="Mes anterior">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="15 18 9 12 15 6"/>
@@ -286,10 +286,10 @@
                       <polyline points="9 18 15 12 9 6"/>
                     </svg>
                   </button>
-                </div>
+                </div> -->
 
                 <!-- Días de la semana -->
-                <div class="dias_semana_calendario">
+                <!--<div class="dias_semana_calendario">
                   <span>Dom</span>
                   <span>Lun</span>
                   <span>Mar</span>
@@ -297,7 +297,7 @@
                   <span>Jue</span>
                   <span>Vie</span>
                   <span>Sáb</span>
-                </div>
+                </div>-->
 
                 <!-- Grid de días -->
                 <div id="grid_dias_calendario" class="grid_dias_calendario" role="grid" aria-label="Días disponibles para visita"></div>
@@ -319,7 +319,7 @@
                 </div>
               </div>
 
-              <button type="submit" id="boton_enviar_contacto" class="boton_enviar_contacto">
+              <button type="submit" id="boton_enviar_contacto" class="boton_enviar_contacto" aria-label="Favoritos" onclick="ir_a_agendar()">
                 Agendar visita 
               </button>
             </form>

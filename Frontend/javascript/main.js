@@ -81,7 +81,8 @@ const estado = {
   email_usuario:  null,
   imagen_usuario: null,
   modo_navegacion: 'todos',
-  sidebar_abierto: true,
+  sidebar_abierto: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  mapa_ampliado: false,
   menu_usuario_abierto: false,
   filtrar_por_area_mapa: false,
   catalogo_localidades: [],
@@ -105,7 +106,7 @@ const estado = {
 };
 
 /* ── Base de datos de propiedades ── */
-const API_URL = window.location.port === '5500' ? 'https://localhost:7015/api' : '/api'; // Ajusta al puerto de tu Web API
+const API_URL = window.location.port === '5500' ? 'https://localhost:7015/api' : '/api'; 
 
 function resolver_coordenadas_propiedad(item) {
   const lat = Number.parseFloat(item.latitud);
@@ -532,10 +533,20 @@ function mostrar_favoritos() {
   mostrar_notificacion('Sección de favoritos (función en construcción)', 'info');
 }
 
+function es_vista_movil() {
+  return window.innerWidth < 1024;
+}
+
+function actualizar_bloqueo_scroll_movil() {
+  const bloquear = es_vista_movil() && (estado.sidebar_abierto || estado.mapa_ampliado);
+  document.body.classList.toggle('sin_scroll_movil', bloquear);
+}
+
 function mostrar_mapa() {
-  const panel_mapa = obtener_elemento('panel_mapa_principal') || document.querySelector('.panel_mapa');
-  if (panel_mapa && window.innerWidth <= 1024) {
-    panel_mapa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (es_vista_movil()) {
+    abrir_mapa_ampliado();
+    setTimeout(() => ajustar_vista_mapa_propiedades(), 100);
+    return;
   }
   ajustar_vista_mapa_propiedades();
 }
@@ -544,16 +555,11 @@ function alternar_menu_usuario() {
   estado.menu_usuario_abierto = !estado.menu_usuario_abierto;
   
   const menu = obtener_elemento('menu_usuario');
-  const boton = document.querySelector('.boton_avatar_usuario');
+  const boton = obtener_elemento('boton_menu_usuario') || document.querySelector('.boton_avatar_usuario');
   
   if (menu) {
     menu.classList.toggle('menu_usuario--oculto', !estado.menu_usuario_abierto);
-    // Forzar display inline-flex cuando está abierto
-    if (estado.menu_usuario_abierto) {
-      menu.style.display = 'block';
-    } else {
-      menu.style.display = '';
-    }
+    menu.style.display = estado.menu_usuario_abierto ? 'block' : '';
   }
   
   if (boton) {
@@ -566,10 +572,11 @@ function cerrar_menu_usuario() {
     estado.menu_usuario_abierto = false;
     
     const menu = obtener_elemento('menu_usuario');
-    const boton = document.querySelector('.boton_avatar_usuario');
+    const boton = obtener_elemento('boton_menu_usuario') || document.querySelector('.boton_avatar_usuario');
     
     if (menu) {
       menu.classList.add('menu_usuario--oculto');
+      menu.style.display = '';
     }
     
     if (boton) {
@@ -594,17 +601,25 @@ function verificar_autenticacion() {
 function mostrar_opciones_autenticado() {
   const opcionesAuth = obtener_elemento('opciones_autenticado');
   const opcionesNoAuth = obtener_elemento('opciones_no_autenticado');
-  
+  const textoAcceso = obtener_elemento('texto_acceso_usuario');
+  const botonAvatar = obtener_elemento('boton_menu_usuario') || document.querySelector('.boton_avatar_usuario');
+
   if (opcionesAuth) opcionesAuth.classList.remove('oculto');
   if (opcionesNoAuth) opcionesNoAuth.classList.add('oculto');
+  if (textoAcceso) textoAcceso.classList.add('oculto');
+  if (botonAvatar) botonAvatar.classList.remove('boton_avatar_usuario--invitado');
 }
 
 function mostrar_opciones_no_autenticado() {
   const opcionesAuth = obtener_elemento('opciones_autenticado');
   const opcionesNoAuth = obtener_elemento('opciones_no_autenticado');
-  
+  const textoAcceso = obtener_elemento('texto_acceso_usuario');
+  const botonAvatar = obtener_elemento('boton_menu_usuario') || document.querySelector('.boton_avatar_usuario');
+
   if (opcionesAuth) opcionesAuth.classList.add('oculto');
   if (opcionesNoAuth) opcionesNoAuth.classList.remove('oculto');
+  if (textoAcceso) textoAcceso.classList.remove('oculto');
+  if (botonAvatar) botonAvatar.classList.add('boton_avatar_usuario--invitado');
 }
 
 function ir_a_perfil() {
@@ -623,6 +638,10 @@ function ir_a_perfil() {
 function ir_a_favoritos() {
   cerrar_menu_usuario();
   mostrar_notificacion('Sección de favoritos (función en construcción)', 'info');
+}
+function ir_a_agendar() {
+  cerrar_menu_usuario();
+  mostrar_notificacion('Sección de agenda (función en construcción)', 'info');
 }
 
 function ir_a_publicaciones() {
@@ -697,41 +716,74 @@ function cerrar_sesion() {
    FILTROS
 ════════════════════════════════════════════════════════════ */
 
-function alternar_panel_filtros() {
-  estado.sidebar_abierto = !estado.sidebar_abierto;
-
+function sincronizar_ui_filtros() {
   const sidebar = obtener_elemento('barra_filtros');
+  const backdrop = obtener_elemento('backdrop_filtros');
   const boton_reabrir = obtener_elemento('boton_reabrir_filtros');
   const boton_flotante = obtener_elemento('boton_toggle_filtros_flotante');
+  const movil = es_vista_movil();
 
   if (sidebar) sidebar.classList.toggle('colapsada', !estado.sidebar_abierto);
-  if (boton_reabrir) boton_reabrir.classList.toggle('visible', !estado.sidebar_abierto);
-  if (boton_flotante) {
-    boton_flotante.setAttribute('aria-expanded', estado.sidebar_abierto);
+  if (backdrop) backdrop.classList.toggle('oculto', !(movil && estado.sidebar_abierto));
+
+  if (boton_reabrir) {
+    const mostrar_reabrir = !estado.sidebar_abierto || movil;
+    boton_reabrir.classList.toggle('visible', mostrar_reabrir);
+    boton_reabrir.classList.toggle('oculto', !mostrar_reabrir);
+    boton_reabrir.setAttribute('aria-expanded', String(estado.sidebar_abierto));
   }
+
+  if (boton_flotante) {
+    boton_flotante.setAttribute('aria-expanded', String(estado.sidebar_abierto));
+  }
+
+  actualizar_bloqueo_scroll_movil();
+  programar_posicion_mapa();
+  setTimeout(() => {
+    if (mapa_leaflet) mapa_leaflet.invalidateSize();
+  }, 280);
+}
+
+function alternar_panel_filtros() {
+  estado.sidebar_abierto = !estado.sidebar_abierto;
+  if (estado.sidebar_abierto) {
+    cerrar_menu_usuario();
+  }
+  sincronizar_ui_filtros();
+}
+
+function cerrar_panel_filtros() {
+  estado.sidebar_abierto = false;
+  sincronizar_ui_filtros();
 }
 
 function actualizar_estado_botones_filtros() {
   actualizar_contador_caracteristicas();
 
+  const total_filtros_activos =
+    estado.filtros.tipos.size +
+    (estado.filtros.precio_max !== null ? 1 : 0) +
+    (estado.filtros.area_max !== null ? 1 : 0) +
+    (estado.filtros.habitaciones !== null ? 1 : 0) +
+    (estado.filtros.banos !== null ? 1 : 0) +
+    (estado.filtros.pisos !== null ? 1 : 0) +
+    (estado.filtros.ciudad !== null ? 1 : 0) +
+    (estado.filtros.localidad !== null ? 1 : 0) +
+    (estado.filtros.estacionamientos ? 1 : 0) +
+    (estado.filtros.mascotas ? 1 : 0) +
+    estado.filtros.caracteristicas.size +
+    (estado.filtrar_por_area_mapa ? 1 : 0);
+
+  const contador_filtros = obtener_elemento('contador_filtros_activos');
+  if (contador_filtros) {
+    contador_filtros.textContent = total_filtros_activos;
+    contador_filtros.hidden = total_filtros_activos === 0;
+  }
+
   const boton_limpiar = obtener_elemento('boton_limpiar');
   if (!boton_limpiar) return;
 
-  const hay_filtros_activos =
-    estado.filtros.tipos.size > 0 ||
-    estado.filtros.precio_max !== null ||
-    estado.filtros.area_max !== null ||
-    estado.filtros.habitaciones !== null ||
-    estado.filtros.banos !== null ||
-    estado.filtros.pisos !== null ||
-    estado.filtros.ciudad !== null ||
-    estado.filtros.localidad !== null ||
-    estado.filtros.estacionamientos ||
-    estado.filtros.mascotas ||
-    estado.filtros.caracteristicas.size > 0 ||
-    estado.filtrar_por_area_mapa;
-
-  boton_limpiar.classList.toggle('oculto', !hay_filtros_activos);
+  boton_limpiar.classList.toggle('oculto', total_filtros_activos === 0);
 }
 
 function manejar_checkbox_tipo(checkbox, tipo) {
@@ -1030,6 +1082,13 @@ function renderizar_grilla_propiedades() {
       : texto_base;
   }
 
+  const boton_ver_resultados = obtener_elemento('boton_ver_resultados_filtros');
+  if (boton_ver_resultados) {
+    boton_ver_resultados.textContent = filtradas.length === 1
+      ? 'Ver 1 propiedad'
+      : `Ver ${filtradas.length} propiedades`;
+  }
+
   if (filtradas.length === 0) {
     contenedor.innerHTML = `
       <div class="estado_vacio" style="grid-column:1/-1" role="status" aria-live="polite">
@@ -1085,10 +1144,26 @@ function navegar_a_detalle(id_propiedad) {
 
 function inicializar_app() {
   restaurar_filtros();
+  sincronizar_ui_filtros();
+
+  if (typeof window.matchMedia === 'function') {
+    const consulta_movil = window.matchMedia('(max-width: 1023px)');
+    const manejar_cambio_viewport = evento => {
+      estado.sidebar_abierto = !evento.matches;
+      sincronizar_ui_filtros();
+      sincronizar_ui_mapa_ampliado();
+    };
+    if (typeof consulta_movil.addEventListener === 'function') {
+      consulta_movil.addEventListener('change', manejar_cambio_viewport);
+    }
+  }
 
   document.addEventListener('keydown', evento => {
     if (evento.key === 'Escape') {
       cerrar_menu_movil();
+      cerrar_menu_usuario();
+      if (estado.mapa_ampliado) cerrar_mapa_ampliado();
+      if (es_vista_movil() && estado.sidebar_abierto) cerrar_panel_filtros();
     }
   });
 
@@ -1216,13 +1291,74 @@ function posicionar_mapa_fijo() {
   const fijo = panel ? panel.querySelector('.mapa_fijo') : null;
   if (!panel || !fijo) return;
 
-  const rect = panel.getBoundingClientRect();
   const header = document.querySelector('.barra_navegacion');
   const base = header ? Math.max(header.getBoundingClientRect().bottom, 0) : 0;
-
   fijo.style.setProperty('--mapa-top', base + 'px');
-  fijo.style.setProperty('--mapa-left', rect.left + 'px');
-  fijo.style.setProperty('--mapa-ancho', rect.width + 'px');
+
+  if (!es_vista_movil() && !estado.mapa_ampliado) {
+    const rect = panel.getBoundingClientRect();
+    fijo.style.setProperty('--mapa-left', rect.left + 'px');
+    fijo.style.setProperty('--mapa-ancho', rect.width + 'px');
+  }
+}
+
+function sincronizar_ui_mapa_ampliado() {
+  const panel = obtener_elemento('panel_mapa_principal') || document.querySelector('.panel_mapa');
+  const boton = obtener_elemento('boton_ampliar_mapa');
+  const texto = obtener_elemento('texto_boton_ampliar_mapa');
+  const icono_expandir = obtener_elemento('icono_expandir_mapa');
+  const icono_contraer = obtener_elemento('icono_contraer_mapa');
+
+  if (panel) {
+    panel.classList.toggle('panel_mapa--ampliado', estado.mapa_ampliado);
+  }
+
+  if (boton) {
+    boton.setAttribute('aria-expanded', String(estado.mapa_ampliado));
+    boton.setAttribute('aria-label', estado.mapa_ampliado ? 'Reducir mapa' : 'Ampliar mapa');
+  }
+
+  if (texto) {
+    texto.textContent = estado.mapa_ampliado ? 'Reducir mapa' : 'Ampliar mapa';
+  }
+
+  if (icono_expandir) icono_expandir.classList.toggle('oculto', estado.mapa_ampliado);
+  if (icono_contraer) icono_contraer.classList.toggle('oculto', !estado.mapa_ampliado);
+
+  actualizar_bloqueo_scroll_movil();
+  posicionar_mapa_fijo();
+
+  if (mapa_leaflet) {
+    requestAnimationFrame(() => mapa_leaflet.invalidateSize());
+    setTimeout(() => {
+      if (mapa_leaflet) mapa_leaflet.invalidateSize();
+    }, 260);
+  }
+}
+
+function alternar_ampliar_mapa() {
+  estado.mapa_ampliado = !estado.mapa_ampliado;
+  if (estado.mapa_ampliado) {
+    cerrar_menu_usuario();
+    if (es_vista_movil() && estado.sidebar_abierto) {
+      cerrar_panel_filtros();
+    }
+  }
+  sincronizar_ui_mapa_ampliado();
+}
+
+function abrir_mapa_ampliado() {
+  cerrar_menu_usuario();
+  if (es_vista_movil() && estado.sidebar_abierto) {
+    cerrar_panel_filtros();
+  }
+  estado.mapa_ampliado = true;
+  sincronizar_ui_mapa_ampliado();
+}
+
+function cerrar_mapa_ampliado() {
+  estado.mapa_ampliado = false;
+  sincronizar_ui_mapa_ampliado();
 }
 
 let _mapa_raf = null;
@@ -1629,3 +1765,10 @@ function initMap() {
 
 // Ejecutar cuando se cargue la página
 document.addEventListener('DOMContentLoaded', initMap);
+
+function volver_a_inicio() {
+  window.location.href = "index.html";
+}
+function ir_a_publicar() {
+  window.location.href = "publicar_inmueble.html";
+}

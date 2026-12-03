@@ -87,11 +87,12 @@
 
           <!-- Menú desplegable de usuario -->
           <div class="contenedor_menu_usuario">
-            <button class="boton_avatar_usuario" onclick="alternar_menu_usuario()" aria-label="Menú de usuario"
+            <button id="boton_menu_usuario" class="boton_avatar_usuario" onclick="alternar_menu_usuario()" aria-label="Menú de usuario"
               aria-expanded="false">
               <img id="avatar_imagen"
                 src="../assets/iconos/usuario.svg"
                 alt="Avatar de usuario" class="imagen_avatar" />
+              <span id="texto_acceso_usuario" class="texto_acceso_usuario oculto">Ingresar</span>
             </button>
 
             <!-- Menú desplegable -->
@@ -118,54 +119,60 @@
                   <span>Cerrar Sesión</span>
                 </button>
               </div>
-            </div>
 
-
-            <!-- Opciones para usuario no autenticado -->
-            <div id="opciones_no_autenticado" class="opciones_menu oculto">
-              <button class="opcion_menu" onclick="ir_a_login()">
-                <img src="../assets/iconos/icono_iniciar_sesion_usuario.svg" alt="" class="icono_opcion" />
-                <span>Iniciar Sesión</span>
-              </button>
-              <button class="opcion_menu" onclick="ir_a_registro()">
-                <img src="../assets/iconos/icono_registrar_usuario.svg" alt="" class="icono_opcion" />
-                <span>Registrarse</span>
-              </button>
+              <!-- Opciones para usuario no autenticado -->
+              <div id="opciones_no_autenticado" class="opciones_menu oculto">
+                <button class="opcion_menu" onclick="ir_a_login()">
+                  <img src="../assets/iconos/icono_iniciar_sesion_usuario.svg" alt="" class="icono_opcion" />
+                  <span>Iniciar Sesión</span>
+                </button>
+                <button class="opcion_menu" onclick="ir_a_registro()">
+                  <img src="../assets/iconos/icono_registrar_usuario.svg" alt="" class="icono_opcion" />
+                  <span>Registrarse</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-  </div>
-  </header>
-  <!-- /barra_navegacion -->
+    </header>
+    <!-- /barra_navegacion -->
 
 
-  <!-- ── Área de contenido 3 columnas ── -->
-  <div class="area_contenido">
+    <!-- ── Área de contenido 3 columnas ── -->
+    <div class="area_contenido">
 
-    <!-- Botón toggle filtros (siempre visible) -->
-    <button id="boton_toggle_filtros_flotante" class="boton_toggle_filtros_encabezado"
-      onclick="alternar_panel_filtros()" aria-label="Mostrar/Ocultar filtros" aria-expanded="true">
-      <svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2">
-        <line x1="1" y1="1" x2="19" y2="1" />
-        <line x1="1" y1="7" x2="19" y2="7" />
-        <line x1="1" y1="13" x2="19" y2="13" />
-      </svg>
-      <span>Filtros</span>
-    </button>
+      <!-- Backdrop móvil para el panel de filtros -->
+      <div id="backdrop_filtros" class="backdrop_filtros oculto" onclick="cerrar_panel_filtros()" aria-hidden="true"></div>
 
-    <!-- ── Panel de Filtros (izquierda) ── -->
-    <aside id="barra_filtros" class="barra_filtros" aria-label="Panel de filtros">
-      <div class="contenido_filtros">
+      <!-- ── Panel de Filtros (izquierda) ── -->
+      <aside id="barra_filtros" class="barra_filtros" aria-label="Panel de filtros">
+        <div class="contenido_filtros">
 
-        <!-- Encabezado filtros -->
-        <div class="encabezado_filtros">
-          <button id="boton_limpiar" class="boton_limpiar oculto" onclick="limpiar_filtros()"
-            aria-label="Limpiar todos los filtros">
-            <img src="../assets/iconos/icono_cerrar.svg" alt="" width="12" height="12" aria-hidden="true" />
-            Limpiar
-          </button>
-        </div>
+          <!-- Encabezado filtros -->
+          <div class="encabezado_filtros">
+            <button type="button" id="boton_toggle_filtros_flotante" class="boton_toggle_filtros_encabezado"
+              onclick="alternar_panel_filtros()" aria-label="Mostrar/Ocultar filtros" aria-expanded="true">
+              <svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="1" y1="1" x2="19" y2="1" />
+                <line x1="1" y1="7" x2="19" y2="7" />
+                <line x1="1" y1="13" x2="19" y2="13" />
+              </svg>
+              <span>Filtros</span>
+            </button>
+
+            <div class="acciones_encabezado_filtros">
+              <button type="button" id="boton_limpiar" class="boton_limpiar oculto" onclick="limpiar_filtros()"
+                aria-label="Limpiar todos los filtros">
+                <img src="../assets/iconos/icono_cerrar.svg" alt="" width="12" height="12" aria-hidden="true" />
+                Limpiar
+              </button>
+              <button type="button" id="boton_cerrar_filtros_movil" class="boton_cerrar_filtros_movil"
+                onclick="cerrar_panel_filtros()" aria-label="Cerrar panel de filtros">
+                <img src="../assets/iconos/icono_cerrar.svg" alt="" width="16" height="16" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
 
         <!-- TIPO DE INMUEBLE -->
         <fieldset class="seccion_filtro">
@@ -276,6 +283,12 @@
           </div>
         </div>
 
+        <div class="pie_filtros_movil">
+          <button type="button" id="boton_ver_resultados_filtros" class="boton_ver_resultados_filtros" onclick="cerrar_panel_filtros()">
+            Ver propiedades
+          </button>
+        </div>
+
       </div>
     </aside>
     <!-- /barra_filtros -->
@@ -287,12 +300,21 @@
       <!-- Encabezado central -->
       <div class="encabezado_propiedades">
         <div class="fila_titulo_propiedades">
-          <!-- Botón reabrir filtros (visible cuando sidebar cerrado) -->
-          <button id="boton_reabrir_filtros" class="boton_reabrir_filtros oculto" onclick="alternar_panel_filtros()"
-            aria-label="Mostrar filtros">
-            <img src="../assets/iconos/icono_filtros.svg" alt="" width="15" height="15" aria-hidden="true" />
-            Filtros
-          </button>
+          <div class="barra_acciones_listado">
+            <!-- Botón reabrir filtros (visible cuando sidebar cerrado o en móvil) -->
+            <button type="button" id="boton_reabrir_filtros" class="boton_reabrir_filtros oculto" onclick="alternar_panel_filtros()"
+              aria-label="Mostrar filtros" aria-expanded="false">
+              <img src="../assets/iconos/icono_filtros.svg" alt="" width="15" height="15" aria-hidden="true" />
+              <span>Filtros</span>
+              <span id="contador_filtros_activos" class="contador_filtros_activos" hidden>0</span>
+            </button>
+
+            <button type="button" id="boton_ampliar_mapa_superior" class="boton_ampliar_mapa_listado" onclick="abrir_mapa_ampliado()"
+              aria-label="Ampliar mapa">
+              <img src="../assets/iconos/icono_mapa.svg" alt="" width="15" height="15" aria-hidden="true" />
+              <span>Ampliar mapa</span>
+            </button>
+          </div>
 
           <div>
             <h2 id="titulo_seccion" class="titulo_seccion_propiedades">
@@ -330,7 +352,24 @@
         <!-- Contenedor del mapa de Leaflet -->
         <div id="map"></div>
 
-        <button type="button" id="boton_ayuda_mapa" class="boton_ayuda_mapa" onclick="alternar_ayuda_mapa()" aria-label="Ayuda sobre el mapa" aria-expanded="false">?</button>
+        <div class="controles_superiores_mapa">
+          <button type="button" id="boton_ampliar_mapa" class="boton_ampliar_mapa" onclick="alternar_ampliar_mapa()" aria-label="Ampliar mapa" aria-expanded="false">
+            <svg id="icono_expandir_mapa" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icono_contraer_mapa" class="oculto" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <span id="texto_boton_ampliar_mapa">Ampliar mapa</span>
+          </button>
+          <button type="button" id="boton_ayuda_mapa" class="boton_ayuda_mapa" onclick="alternar_ayuda_mapa()" aria-label="Ayuda sobre el mapa" aria-expanded="false">?</button>
+        </div>
 
         <div id="burbuja_ayuda_mapa" class="burbuja_ayuda_mapa oculto" role="region" aria-label="Cómo usar el mapa">
           <p class="burbuja_ayuda_mapa__titulo">Cómo explorar el mapa</p>

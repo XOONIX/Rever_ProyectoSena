@@ -1048,6 +1048,97 @@ table {
   color: var(--color_gris_suave);
 }
 
+.zona_carga__acciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.boton_portapapeles {
+  padding: 0.5rem var(--espacio_md);
+  background-color: var(--color_blanco);
+  color: var(--color_gris_oscuro);
+  border: 1px solid var(--color_dorado_borde);
+  border-radius: var(--radio_lg);
+  font-size: 0.75rem;
+  font-weight: var(--peso_semibold);
+  cursor: pointer;
+  transition: background-color var(--transicion_rapida), border-color var(--transicion_rapida);
+}
+
+.boton_portapapeles:hover {
+  background-color: var(--color_dorado_claro);
+  border-color: var(--color_dorado);
+}
+
+@keyframes girar_spinner_foto {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.estado_subida_fotos {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.65rem 0.875rem;
+  border-radius: var(--radio_lg);
+  background-color: var(--color_dorado_claro);
+  border: 1px solid var(--color_dorado_borde);
+  font-size: 0.8125rem;
+  font-weight: var(--peso_medio);
+  color: var(--color_gris_oscuro);
+}
+
+.spinner_subida_foto {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid rgba(44, 44, 44, 0.2);
+  border-top-color: var(--color_dorado);
+  animation: girar_spinner_foto 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+.aviso_exito_subida_fotos {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.875rem;
+  border-radius: var(--radio_lg);
+  background-color: var(--color_verde_fondo);
+  border: 1px solid var(--color_verde_borde);
+  font-size: 0.8125rem;
+  font-weight: var(--peso_semibold);
+  color: var(--color_verde);
+}
+
+.aviso_exito_subida_fotos__icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background-color: var(--color_verde);
+  color: var(--color_blanco);
+  font-size: 0.7rem;
+  font-weight: var(--peso_bold);
+  flex-shrink: 0;
+}
+
+.galeria_fotos__boton_copiar {
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--radio_md);
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--color_gris_oscuro);
+  font-size: 0.68rem;
+  font-weight: var(--peso_semibold);
+}
+
 /* Galería de fotos */
 .galeria_fotos {
   display: grid;
