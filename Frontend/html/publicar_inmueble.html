@@ -687,6 +687,56 @@
           </div>
         </div>
       </section>
+            <!-- ── Sección 07: Información Legal del Inmueble ── -->
+      <section class="seccion_formulario" aria-labelledby="titulo_legal">
+        <div class="seccion_formulario__encabezado">
+          <span class="seccion_formulario__paso" aria-hidden="true">07</span>
+          <div class="seccion_formulario__divisor" aria-hidden="true"></div>
+          <img src="../assets/iconos/documento.svg" alt="" class="seccion_formulario__icono" aria-hidden="true" />
+          <h2 id="titulo_legal" class="seccion_formulario__titulo">Información Legal del Inmueble</h2>
+        </div>
+
+        <div class="seccion_formulario__cuerpo">
+          <p style="font-size: 0.875rem; color: #4B5563; margin-bottom: 0.75rem;">
+            Adjunta el <strong>Certificado de Libertad y Tradición</strong> actualizado del inmueble en formato PDF.
+          </p>
+
+          <!-- Zona de carga PDF (reutilizando estética de zona de carga) -->
+          <div id="zona_drop_pdf" style="border: 1.5px dashed #D1D5DB; border-radius: 0.75rem; padding: 1.75rem 1rem; text-align: center; background: #FAFAFA; transition: border-color 0.2s;">
+            <img src="../assets/iconos/subir.svg" alt="" style="width: 28px; height: 28px; margin: 0 auto 0.5rem; opacity: 0.75;" />
+            <p style="font-size: 0.9rem; font-weight: 600; color: #1F2937; margin-bottom: 0.25rem;">
+              Arrastra tu documento PDF aquí o selecciónalo desde tu equipo
+            </p>
+            <p style="font-size: 0.78rem; color: #6B7280; margin-bottom: 1rem;">
+              Únicamente archivo PDF (máx. 10 MB)
+            </p>
+
+            <input 
+              type="file" 
+              id="input_certificado_pdf" 
+              name="certificado_de_libertad" 
+              accept="application/pdf,.pdf" 
+              required 
+              hidden 
+            />
+            <button type="button" id="boton_seleccionar_pdf" class="boton_primario" style="background: #1F2937; color: #fff; padding: 0.5rem 1.1rem; border-radius: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+              Seleccionar PDF
+            </button>
+          </div>
+
+          <!-- Vista previa / archivo seleccionado -->
+          <div id="preview_certificado_pdf" style="display: none; align-items: center; justify-content: space-between; margin-top: 0.85rem; padding: 0.75rem 1rem; border: 1px solid #E5E7EB; border-radius: 0.5rem; background: #FFFFFF;">
+            <div style="display: flex; align-items: center; gap: 0.65rem; overflow: hidden;">
+              <span style="background: #FEE2E2; color: #DC2626; font-weight: 700; font-size: 0.72rem; padding: 0.25rem 0.5rem; border-radius: 0.35rem;">PDF</span>
+              <span id="nombre_archivo_pdf" style="font-size: 0.85rem; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">documento.pdf</span>
+            </div>
+            <button type="button" id="boton_quitar_pdf" style="background: none; border: none; color: #DC2626; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+              Quitar
+            </button>
+          </div>
+        </div>
+      </section>
+
 
       <!-- Barra de envío -->
       <div class="barra_envio">

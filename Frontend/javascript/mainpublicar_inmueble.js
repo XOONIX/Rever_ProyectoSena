@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════
    mainpublicar_inmueble.js — Rever Plataforma Inmobiliaria
-   Conectado a la API real de Rever
+   
    ═══════════════════════════════════════════════════════ */
 
 'use strict';
@@ -2425,3 +2425,65 @@ if (document.readyState === 'loading') {
 } else {
   inicializar();
 }
+
+
+// Apartado adicional para la carga de PDF del certificado de libertad y tradición
+
+const inputPdf = document.getElementById('input_certificado_pdf');
+const btnSeleccionarPdf = document.getElementById('boton_seleccionar_pdf');
+const zonaDropPdf = document.getElementById('zona_drop_pdf');
+const previewPdf = document.getElementById('preview_certificado_pdf');
+const nombreArchivoPdf = document.getElementById('nombre_archivo_pdf');
+const btnQuitarPdf = document.getElementById('boton_quitar_pdf');
+
+function validarYMostrarPdf(archivo) {
+  if (!archivo) return;
+
+  if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) {
+    alert('Solo se permiten documentos en formato PDF.');
+    inputPdf.value = '';
+    return;
+  }
+
+  if (archivo.size > 10 * 1024 * 1024) {
+    alert('El archivo PDF no debe superar los 10 MB.');
+    inputPdf.value = '';
+    return;
+  }
+
+  nombreArchivoPdf.textContent = `${archivo.name} (${(archivo.size / 1024 / 1024).toFixed(2)} MB)`;
+  previewPdf.style.display = 'flex';
+}
+
+btnSeleccionarPdf.addEventListener('click', () => inputPdf.click());
+
+inputPdf.addEventListener('change', (e) => {
+  validarYMostrarPdf(e.target.files[0]);
+});
+
+// Soporte Drag & Drop
+zonaDropPdf.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  zonaDropPdf.style.borderColor = '#D4AF37';
+});
+
+zonaDropPdf.addEventListener('dragleave', () => {
+  zonaDropPdf.style.borderColor = '#D1D5DB';
+});
+
+zonaDropPdf.addEventListener('drop', (e) => {
+  e.preventDefault();
+  zonaDropPdf.style.borderColor = '#D1D5DB';
+  const archivo = e.dataTransfer.files[0];
+  if (archivo) {
+    const dt = new DataTransfer();
+    dt.items.add(archivo);
+    inputPdf.files = dt.files;
+    validarYMostrarPdf(archivo);
+  }
+});
+
+btnQuitarPdf.addEventListener('click', () => {
+  inputPdf.value = '';
+  previewPdf.style.display = 'none';
+});

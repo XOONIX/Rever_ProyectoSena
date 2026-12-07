@@ -749,6 +749,31 @@ function renderizar_detalle(inmueble_id) {
             </div>
           </div>
         </div>
+                     <!-- Certificado de libertad -->
+        <div class="panel_blanco">
+          <div class="panel_blanco__encabezado">
+            <h3 class="panel_blanco__titulo">Verificar certificado de libertad</h3>
+          </div>
+          <div class="panel_blanco__cuerpo">
+            ${
+              inmueble.certificado_de_libertad
+                ? `<div style="display:flex;flex-direction:column;gap:0.75rem;">
+                    <iframe 
+                      src="${escapar_html(inmueble.certificado_de_libertad)}" 
+                      title="Certificado de libertad y tradición" 
+                      style="width:100%;height:450px;border-radius:0.5rem;border:1px solid #E5E7EB;background:#F9FAFB;"
+                      loading="lazy"
+                    ></iframe>
+                    <a href="${escapar_html(inmueble.certificado_de_libertad)}" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem;color:var(--color_primario, #2563EB);text-decoration:underline;width:fit-content;">
+                      Abrir PDF en pestaña nueva
+                    </a>
+                  </div>`
+                : '<p style="font-size:0.875rem;color:#9CA3AF;">El vendedor aún no ha adjuntado el certificado de libertad.</p>'
+            }
+          </div>
+        </div>
+
+
       </div>
 
       <!-- Columna lateral -->
