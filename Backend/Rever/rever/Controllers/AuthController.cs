@@ -190,6 +190,7 @@ namespace rever.Controllers
             nuevo_usuario.Contraseña = BCrypt.Net.BCrypt.HashPassword(nuevo_usuario.Contraseña);
             nuevo_usuario.Confirmado = false;
             nuevo_usuario.TokenConfirmacion = confirmation_token;
+            nuevo_usuario.TokenExpiracion = DateTime.UtcNow.AddMinutes(15);
 
             var guardado = await _usuario_repository.PostUsuario(nuevo_usuario);
             if (!guardado)
@@ -250,8 +251,17 @@ namespace rever.Controllers
                 return Redirect("/html/login.html?error=invalid_token");
             }
 
+            if (usuario.TokenExpiracion.HasValue && usuario.TokenExpiracion.Value < DateTime.UtcNow)
+            {
+                usuario.TokenConfirmacion = null;
+                usuario.TokenExpiracion = null;
+                await _usuario_repository.PutUsuario(usuario);
+                return Redirect("/html/login.html?error=expired_token");
+            }
+
             usuario.Confirmado = true;
             usuario.TokenConfirmacion = null;
+            usuario.TokenExpiracion = null;
             await _usuario_repository.PutUsuario(usuario);
 
             return Redirect("/html/login.html?confirmed=true");
@@ -280,7 +290,7 @@ namespace rever.Controllers
             string reset_token = Guid.NewGuid().ToString();
             usuario.TokenConfirmacion = reset_token;
             usuario.TokenRecuperacion = reset_token;
-            usuario.TokenExpiracion = DateTime.UtcNow.AddHours(1);
+            usuario.TokenExpiracion = DateTime.UtcNow.AddMinutes(15);
 
             var actualizado = await _usuario_repository.PutUsuario(usuario);
             if (!actualizado)
@@ -347,6 +357,10 @@ namespace rever.Controllers
 
             if (usuario.TokenExpiracion.HasValue && usuario.TokenExpiracion.Value < DateTime.UtcNow)
             {
+                usuario.TokenConfirmacion = null;
+                usuario.TokenRecuperacion = null;
+                usuario.TokenExpiracion = null;
+                await _usuario_repository.PutUsuario(usuario);
                 return BadRequest("El enlace de recuperación ha expirado. Solicita uno nuevo.");
             }
 

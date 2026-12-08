@@ -68,6 +68,8 @@ const estado_publicar = {
   usuario_actual: null,
   fotos_seleccionadas: [],
   subiendo_fotos: 0,
+  tipos_documento: [],
+  documentos_seleccionados: new Map(),
   caracteristicas_disponibles: [],
   caracteristicas_seleccionadas: new Set(),
   nuevas_caracteristicas: [],
@@ -1519,6 +1521,10 @@ function renderizar_amenidades() {
    6. FOTOGRAFÍAS (ARRASTRAR, PORTAPAPELES Y URL)
    ────────────────────────────────────────────────────── */
 const TAMANO_MAX_FOTO_BYTES = 10 * 1024 * 1024; // 10 MB
+const EXTENSIONES_IMAGEN_PERMITIDAS = ['jpg', 'jpeg', 'png', 'webp'];
+const MIMES_IMAGEN_PERMITIDOS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const EXTENSIONES_DOCUMENTO_PERMITIDAS = ['pdf', 'jpg', 'jpeg', 'png'];
+const MIMES_DOCUMENTO_PERMITIDOS = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
 
 function validar_url_imagen(urlRaw) {
   const url = String(urlRaw || '').trim();
@@ -1660,8 +1666,14 @@ async function procesar_archivos_imagen(archivos) {
 
   const validos = [];
   for (const archivo of lista) {
-    if (!archivo.type || !archivo.type.startsWith('image/')) {
-      mostrar_error_campo('input_url_foto', 'error_url_foto', `"${archivo.name || 'Archivo'}" no es una imagen válida.`);
+    const ext = archivo.name && archivo.name.includes('.') ? (archivo.name.split('.').pop() || '').toLowerCase() : '';
+    const mime = (archivo.type || '').toLowerCase();
+    if ((ext && !EXTENSIONES_IMAGEN_PERMITIDAS.includes(ext)) || !MIMES_IMAGEN_PERMITIDOS.includes(mime)) {
+      mostrar_error_campo(
+        'input_url_foto',
+        'error_url_foto',
+        `"${archivo.name || 'Archivo'}" no tiene un formato permitido. Usa JPG, JPEG, PNG o WEBP.`
+      );
       continue;
     }
     if (archivo.size > TAMANO_MAX_FOTO_BYTES) {
@@ -1750,7 +1762,7 @@ function manejar_drop_fotos(evento) {
 function manejar_pegado_portapapeles_evento(evento) {
   const items = Array.from(evento.clipboardData?.items || []);
   const archivosImagen = items
-    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .filter((item) => item.kind === 'file' && MIMES_IMAGEN_PERMITIDOS.includes((item.type || '').toLowerCase()))
     .map((item) => item.getAsFile())
     .filter(Boolean);
 
@@ -1789,7 +1801,7 @@ async function pegar_desde_boton_portapapeles() {
       const archivos = [];
 
       for (const item of items) {
-        const tipoImagen = item.types.find((t) => t.startsWith('image/'));
+        const tipoImagen = item.types.find((t) => MIMES_IMAGEN_PERMITIDOS.includes(t.toLowerCase()));
         if (tipoImagen) {
           const blob = await item.getType(tipoImagen);
           const ext = tipoImagen.split('/')[1] || 'png';
@@ -1913,12 +1925,13 @@ function actualizar_contador_descripcion() {
    ────────────────────────────────────────────────────── */
 async function cargar_catalogos() {
   try {
-    const [tipos, modos, ciudades, caracteristicas, localidades] = await Promise.all([
+    const [tipos, modos, ciudades, caracteristicas, localidades, tiposDocumento] = await Promise.all([
       fetch(`${API_URL}/TipoInmueble`).then((r) => r.json()),
       fetch(`${API_URL}/ModoTransaccion`).then((r) => r.json()),
       fetch(`${API_URL}/Ciudad`).then((r) => r.json()),
       fetch(`${API_URL}/Caracteristica`).then((r) => r.json()),
       fetch(`${API_URL}/Localidad`).then((r) => r.json()),
+      fetch(`${API_URL}/TipoDocumento`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
     ]);
 
     const select_tipo = document.getElementById('tipo_inmueble');
@@ -1942,11 +1955,100 @@ async function cargar_catalogos() {
 
     estado_publicar.caracteristicas_disponibles = Array.isArray(caracteristicas) ? caracteristicas : [];
     estado_publicar.catalogo_localidades = Array.isArray(localidades) ? localidades : [];
+    estado_publicar.tipos_documento = Array.isArray(tiposDocumento) ? tiposDocumento : [];
     renderizar_amenidades();
+    renderizar_documentos_legales();
   } catch (error) {
     console.error(error);
     mostrar_notificacion('No se pudieron cargar las opciones del formulario.', 'error');
   }
+}
+
+function renderizar_documentos_legales() {
+  const contenedor = document.getElementById('lista_documentos_publicar');
+  if (!contenedor) return;
+
+  if (!estado_publicar.tipos_documento.length) {
+    contenedor.innerHTML = '<p style="font-size:0.85rem;color:#6B7280;">No hay requisitos documentales activos configurados.</p>';
+    return;
+  }
+
+  contenedor.innerHTML = estado_publicar.tipos_documento.map((tipo) => {
+    const idTipo = tipo.idTipoDocumento;
+    const archivo = estado_publicar.documentos_seleccionados.get(idTipo);
+    const badge = tipo.esObligatorio
+      ? '<span style="background:#FEE2E2;color:#991B1B;font-size:0.72rem;font-weight:700;padding:0.15rem 0.5rem;border-radius:999px;">Obligatorio</span>'
+      : '<span style="background:#F3F4F6;color:#4B5563;font-size:0.72rem;font-weight:600;padding:0.15rem 0.5rem;border-radius:999px;">Opcional</span>';
+
+    return `
+      <div style="border:1px solid #E5E7EB;border-radius:0.75rem;padding:1rem;background:#FAFAFA;display:flex;flex-direction:column;gap:0.65rem;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">
+          <div>
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <strong style="font-size:0.92rem;color:#111827;">${escapar_html(tipo.nombre)}</strong>
+              ${badge}
+            </div>
+            ${tipo.descripcion ? `<p style="font-size:0.78rem;color:#6B7280;margin-top:0.2rem;">${escapar_html(tipo.descripcion)}</p>` : ''}
+          </div>
+          <div>
+            <input type="file" id="input_doc_${idTipo}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden />
+            <button type="button" onclick="document.getElementById('input_doc_${idTipo}').click()" style="background:#1F2937;color:#fff;border:none;padding:0.45rem 0.9rem;border-radius:0.5rem;font-size:0.82rem;font-weight:600;cursor:pointer;">
+              ${archivo ? 'Cambiar archivo' : 'Adjuntar archivo'}
+            </button>
+          </div>
+        </div>
+        ${
+          archivo
+            ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.55rem 0.75rem;background:#fff;border:1px solid #D1FAE5;border-radius:0.5rem;">
+                <span style="font-size:0.82rem;color:#065F46;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  ✓ ${escapar_html(archivo.name)} (${(archivo.size / 1024 / 1024).toFixed(2)} MB)
+                </span>
+                <button type="button" onclick="quitar_documento_legal(${idTipo})" style="background:none;border:none;color:#DC2626;font-size:0.8rem;font-weight:600;cursor:pointer;">Quitar</button>
+              </div>`
+            : ''
+        }
+      </div>
+    `;
+  }).join('');
+
+  estado_publicar.tipos_documento.forEach((tipo) => {
+    const input = document.getElementById(`input_doc_${tipo.idTipoDocumento}`);
+    if (!input) return;
+    input.addEventListener('change', (e) => {
+      const archivo = e.target.files?.[0];
+      if (!archivo) return;
+      seleccionar_documento_legal(tipo.idTipoDocumento, archivo, e.target);
+    });
+  });
+}
+
+function seleccionar_documento_legal(idTipoDocumento, archivo, inputEl) {
+  const ext = archivo.name.includes('.') ? (archivo.name.split('.').pop() || '').toLowerCase() : '';
+  const mime = (archivo.type || '').toLowerCase();
+  if (!EXTENSIONES_DOCUMENTO_PERMITIDAS.includes(ext) || (mime && !MIMES_DOCUMENTO_PERMITIDOS.includes(mime))) {
+    mostrar_notificacion('Formato no permitido. Usa archivos PDF, JPG, JPEG o PNG.', 'error');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
+  if (archivo.size > 15 * 1024 * 1024) {
+    mostrar_notificacion('El documento supera el tamaño máximo de 15 MB.', 'error');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
+  estado_publicar.documentos_seleccionados.set(idTipoDocumento, archivo);
+  const elErr = document.getElementById('error_documentos_legales');
+  if (elErr) {
+    elErr.textContent = '';
+    elErr.classList.add('oculto');
+  }
+  renderizar_documentos_legales();
+}
+
+function quitar_documento_legal(idTipoDocumento) {
+  estado_publicar.documentos_seleccionados.delete(idTipoDocumento);
+  renderizar_documentos_legales();
 }
 
 async function recargar_caracteristicas_catalogo() {
@@ -2041,6 +2143,14 @@ function validar_formulario_publicar() {
   const descripcion = document.getElementById('descripcion')?.value.trim() || '';
   if (!descripcion) {
     registrarError('descripcion', 'error_descripcion', 'La descripción del inmueble es obligatoria.');
+  }
+
+  const faltantesObligatorios = estado_publicar.tipos_documento.filter(
+    (t) => t.esObligatorio && !estado_publicar.documentos_seleccionados.has(t.idTipoDocumento)
+  );
+  if (faltantesObligatorios.length > 0) {
+    const nombres = faltantesObligatorios.map((t) => t.nombre).join(', ');
+    registrarError('lista_documentos_publicar', 'error_documentos_legales', `Adjunta los documentos obligatorios: ${nombres}.`);
   }
 
   if (errores.length > 0) {
@@ -2139,10 +2249,36 @@ async function manejar_envio_formulario(evento) {
       return;
     }
 
-    await respuesta.json().catch(() => null);
+    const resultadoCrear = await respuesta.json().catch(() => null);
+    const idInmuebleCreado = resultadoCrear?.idInmueble;
+
+    let fallosDocumentos = 0;
+    if (idInmuebleCreado && estado_publicar.documentos_seleccionados.size > 0) {
+      if (botonSubmit) botonSubmit.textContent = 'Subiendo documentos...';
+      for (const [idTipoDocumento, archivo] of estado_publicar.documentos_seleccionados.entries()) {
+        const formDoc = new FormData();
+        formDoc.append('idInmueble', String(idInmuebleCreado));
+        formDoc.append('idTipoDocumento', String(idTipoDocumento));
+        formDoc.append('archivo', archivo);
+
+        const respDoc = await fetch(`${API_URL}/DocumentoInmueble/subir`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formDoc,
+        });
+
+        if (!respDoc.ok) {
+          fallosDocumentos += 1;
+        }
+      }
+    }
 
     await recargar_caracteristicas_catalogo();
-    mostrar_notificacion('¡Inmueble enviado a revisión con éxito!', 'exito');
+    if (fallosDocumentos > 0) {
+      mostrar_notificacion('Inmueble creado, pero algunos documentos no se pudieron subir. Puedes completarlos desde Mis Inmuebles.', 'info');
+    } else {
+      mostrar_notificacion('¡Inmueble y documentos enviados a revisión con éxito!', 'exito');
+    }
 
     const modal = document.getElementById('modal_confirmacion');
     if (modal) modal.classList.remove('modal_confirmacion--oculto');
@@ -2166,6 +2302,8 @@ function cerrar_confirmacion() {
   limpiar_errores_formulario();
 
   estado_publicar.fotos_seleccionadas = [];
+  estado_publicar.documentos_seleccionados.clear();
+  renderizar_documentos_legales();
   estado_publicar.caracteristicas_seleccionadas.clear();
   estado_publicar.nuevas_caracteristicas = [];
   estado_publicar.busqueda_amenidades = '';
@@ -2425,65 +2563,3 @@ if (document.readyState === 'loading') {
 } else {
   inicializar();
 }
-
-
-// Apartado adicional para la carga de PDF del certificado de libertad y tradición
-
-const inputPdf = document.getElementById('input_certificado_pdf');
-const btnSeleccionarPdf = document.getElementById('boton_seleccionar_pdf');
-const zonaDropPdf = document.getElementById('zona_drop_pdf');
-const previewPdf = document.getElementById('preview_certificado_pdf');
-const nombreArchivoPdf = document.getElementById('nombre_archivo_pdf');
-const btnQuitarPdf = document.getElementById('boton_quitar_pdf');
-
-function validarYMostrarPdf(archivo) {
-  if (!archivo) return;
-
-  if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) {
-    alert('Solo se permiten documentos en formato PDF.');
-    inputPdf.value = '';
-    return;
-  }
-
-  if (archivo.size > 10 * 1024 * 1024) {
-    alert('El archivo PDF no debe superar los 10 MB.');
-    inputPdf.value = '';
-    return;
-  }
-
-  nombreArchivoPdf.textContent = `${archivo.name} (${(archivo.size / 1024 / 1024).toFixed(2)} MB)`;
-  previewPdf.style.display = 'flex';
-}
-
-btnSeleccionarPdf.addEventListener('click', () => inputPdf.click());
-
-inputPdf.addEventListener('change', (e) => {
-  validarYMostrarPdf(e.target.files[0]);
-});
-
-// Soporte Drag & Drop
-zonaDropPdf.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  zonaDropPdf.style.borderColor = '#D4AF37';
-});
-
-zonaDropPdf.addEventListener('dragleave', () => {
-  zonaDropPdf.style.borderColor = '#D1D5DB';
-});
-
-zonaDropPdf.addEventListener('drop', (e) => {
-  e.preventDefault();
-  zonaDropPdf.style.borderColor = '#D1D5DB';
-  const archivo = e.dataTransfer.files[0];
-  if (archivo) {
-    const dt = new DataTransfer();
-    dt.items.add(archivo);
-    inputPdf.files = dt.files;
-    validarYMostrarPdf(archivo);
-  }
-});
-
-btnQuitarPdf.addEventListener('click', () => {
-  inputPdf.value = '';
-  previewPdf.style.display = 'none';
-});

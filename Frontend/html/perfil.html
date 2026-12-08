@@ -50,11 +50,12 @@
                             type="file" 
                             id="input_imagen_perfil" 
                             class="input_oculto" 
-                            accept="image/*"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                             aria-label="Foto de perfil"
                             onchange="manejar_cambio_imagen(event)"
                         />
-                        <p class="ayuda_imagen">Clic en la imagen para cambiar tu foto de perfil</p>
+                        <p class="ayuda_imagen">Clic en la imagen para cambiar tu foto de perfil (JPG, JPEG, PNG o WEBP · máx. 10 MB)</p>
+                        <button type="button" id="boton_eliminar_foto" class="boton_secundario oculto" style="margin-top: 0.5rem;" onclick="eliminar_foto_perfil()">Quitar foto</button>
                     </div>
 
                     <div class="grupo_campo">
@@ -102,8 +103,8 @@
                     <div class="grupo_campo">
                         <label for="tipo_usuario" class="etiqueta_campo">Tipo de Usuario</label>
                         <select id="tipo_usuario" class="campo_entrada">
-                            <option value="1">Comprador</option>
-                            <option value="2">Vendedor y Comprador</option>
+                            <option value="3">Comprador</option>
+                            <option value="2">Vendedor</option>
                         </select>
                         <p class="texto_ayuda">El tipo de usuario define lo que gustas hacer en la plataforma</p>
                     </div>
@@ -146,7 +147,7 @@
             <button id="modal_btn_confirmar" class="boton_danger" type="button">Eliminar mi cuenta</button>
         </div>
     </div>
-    
+    </div>
 
     <!-- Carga del JS -->
     <script src="../javascript/perfil.js" defer></script>

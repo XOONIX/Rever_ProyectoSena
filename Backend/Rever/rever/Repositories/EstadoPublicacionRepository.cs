@@ -44,7 +44,6 @@ namespace rever.Repositories
             }
 
             exist.Nombre = estado_publicacion.Nombre;
-            _context.EstadoPublicacion.Update(estado_publicacion);
             await _context.SaveChangesAsync();
             return true;
         }

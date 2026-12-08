@@ -707,7 +707,66 @@ namespace rever.Tests.Controllers
 
             var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
             badRequest.Value.Should().Be("El enlace de recuperación ha expirado. Solicita uno nuevo.");
-            _usuarioRepositoryMock.Verify(r => r.PutUsuario(It.IsAny<Usuario>()), Times.Never);
+            usuario.TokenConfirmacion.Should().BeNull();
+            usuario.TokenRecuperacion.Should().BeNull();
+            usuario.TokenExpiracion.Should().BeNull();
+            _usuarioRepositoryMock.Verify(r => r.PutUsuario(usuario), Times.Once);
+        }
+
+        [Fact]
+        public async Task ConfirmEmail_TokenExpirado_LimpiaTokenYRedirigeConError()
+        {
+            var usuario = new Usuario
+            {
+                Nombre = "Test",
+                Telefono = "3001234567",
+                Correo = "expirado@test.com",
+                Contraseña = "123",
+                IdRol = 3,
+                TokenConfirmacion = "tok_15m",
+                TokenExpiracion = DateTime.UtcNow.AddMinutes(-1),
+                Confirmado = false
+            };
+
+            _usuarioRepositoryMock
+                .Setup(r => r.GetByEmailWithRolAsync("expirado@test.com"))
+                .ReturnsAsync(usuario);
+
+            var result = await _sut.ConfirmEmail("expirado@test.com", "tok_15m");
+
+            var redirect = result.Should().BeOfType<RedirectResult>().Subject;
+            redirect.Url.Should().Contain("error=expired_token");
+            usuario.Confirmado.Should().BeFalse();
+            usuario.TokenConfirmacion.Should().BeNull();
+            usuario.TokenExpiracion.Should().BeNull();
+            _usuarioRepositoryMock.Verify(r => r.PutUsuario(usuario), Times.Once);
+        }
+
+        [Fact]
+        public async Task ForgotPassword_AsignaExpiracionDe15Minutos()
+        {
+            var dto = new ForgotPasswordDto { Correo = "activo15@test.com" };
+            var usuario = new Usuario
+            {
+                IdUsuario = 1,
+                Nombre = "Activo",
+                Telefono = "3001234567",
+                Correo = dto.Correo,
+                Contraseña = "hash",
+                IdRol = 2,
+                Confirmado = true
+            };
+
+            _usuarioRepositoryMock.Setup(r => r.GetByEmailWithRolAsync(dto.Correo)).ReturnsAsync(usuario);
+            _usuarioRepositoryMock.Setup(r => r.PutUsuario(usuario)).ReturnsAsync(true);
+
+            var antes = DateTime.UtcNow;
+            var result = await _sut.ForgotPassword(dto);
+
+            result.Should().BeOfType<OkObjectResult>();
+            usuario.TokenExpiracion.Should().NotBeNull();
+            usuario.TokenExpiracion!.Value.Should().BeAfter(antes.AddMinutes(14));
+            usuario.TokenExpiracion!.Value.Should().BeBefore(antes.AddMinutes(16));
         }
 
         #endregion

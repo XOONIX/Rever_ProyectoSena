@@ -75,6 +75,32 @@ namespace rever.Tests.Controllers
         }
 
         [Fact]
+        public async Task SubirDocumento_PdfFalsificadoOWebp_RetornaBadRequest()
+        {
+            var bytesFalsos = Encoding.UTF8.GetBytes("<html>falso</html>");
+            using var msFalso = new MemoryStream(bytesFalsos);
+            var pdfFalso = new FormFile(msFalso, 0, bytesFalsos.Length, "archivo", "escritura.pdf")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
+
+            var bytesWebp = new byte[] { 0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50 };
+            using var msWebp = new MemoryStream(bytesWebp);
+            var webpFile = new FormFile(msWebp, 0, bytesWebp.Length, "archivo", "doc.webp")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/webp"
+            };
+
+            var resFalso = await _sut.SubirDocumento(1, 1, pdfFalso);
+            var resWebp = await _sut.SubirDocumento(1, 1, webpFile);
+
+            resFalso.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
+            resWebp.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
         public async Task SubirDocumento_InmuebleDeOtroUsuario_RetornaForbidden()
         {
             _inmuebleRepoMock.Setup(r => r.GetInmuebleById(5)).ReturnsAsync(ControllerTestHelper.CrearInmueble(50, 5));

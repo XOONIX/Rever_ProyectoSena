@@ -14,34 +14,12 @@ const estado_detalle = {
   propiedad_actual: null,    /* Objeto propiedad cargado desde la API */
   indice_galeria:   0,       /* Foto activa en el modal */
   es_favorito:      false,
-  /* Estado del calendario de visita */
-  calendario: {
-    fecha_actual: new Date(),
-    mes_actual: new Date(),
-    dia_seleccionado: null,
-    hora_seleccionada: null,
-  },
 };
 
 
 /* ════════════════════════════════════════════════════════════
    UTILIDADES
 ════════════════════════════════════════════════════════════ */
-
-// Intercepta "Llamar" y "Email" mientras la función está en desarrollo.
-// Usa delegación: funciona aunque los enlaces se creen o recreen después.
-document.addEventListener('click', (evento) => {
-  const enlace = evento.target.closest('#enlace_llamar, #enlace_email');
-  if (!enlace) return;
-
-  evento.preventDefault(); // evita abrir tel: / mailto:
-
-  const mensaje = enlace.id === 'enlace_llamar'
-    ? 'La opción de llamar está en progreso'
-    : 'La opción de email está en progreso';
-
-  mostrar_aviso_en_progreso(mensaje);
-});
 
 
 
@@ -111,7 +89,10 @@ async function cargar_detalle_inmueble() {
   }
 
   try {
-    const respuesta = await fetch(`${API_URL}/Inmueble/${id}/Detalle`);
+    const token = localStorage.getItem('token');
+    const respuesta = await fetch(`${API_URL}/Inmueble/${id}/Detalle`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
     if (!respuesta.ok) throw new Error('No se pudo cargar la propiedad');
 
     const inmueble = await respuesta.json();
@@ -146,6 +127,13 @@ async function cargar_detalle_inmueble() {
  */
 function renderizar_detalle(prop) {
   estado_detalle.propiedad_actual = prop;
+  estado_detalle.es_favorito = Boolean(prop.esFavorito);
+
+  const boton_fav = obtener_elemento_detalle('boton_favorito_hero');
+  if (boton_fav) {
+    boton_fav.setAttribute('aria-pressed', String(estado_detalle.es_favorito));
+    boton_fav.classList.toggle('favorito_activo', estado_detalle.es_favorito);
+  }
 
   // Garantizar array de imágenes
   const imagenes = (prop.imagenes && prop.imagenes.length > 0)
@@ -393,16 +381,32 @@ function renderizar_contacto(prop) {
   const inicial = prop.asesor?.inicial || nombre_asesor.charAt(0).toUpperCase();
 
   const avatar = obtener_elemento_detalle('avatar_asesor');
-  if (avatar) avatar.textContent = inicial;
+  if (avatar) {
+    if (prop.fotoPerfilVendedor) {
+      avatar.innerHTML = `<img src="${prop.fotoPerfilVendedor}" alt="${nombre_asesor}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      const img = avatar.querySelector('img');
+      if (img) {
+        img.onerror = () => { avatar.textContent = inicial; };
+      }
+    } else {
+      avatar.textContent = inicial;
+    }
+  }
 
   const nombre = obtener_elemento_detalle('nombre_asesor');
   if (nombre) nombre.textContent = nombre_asesor;
 
   const enlace_llamar = obtener_elemento_detalle('enlace_llamar');
-  if (enlace_llamar) enlace_llamar.href = `tel:${telefono_asesor}`;
+  if (enlace_llamar) {
+    enlace_llamar.href = telefono_asesor ? `tel:${telefono_asesor}` : '#';
+    enlace_llamar.classList.toggle('oculto', !telefono_asesor);
+  }
 
   const enlace_email = obtener_elemento_detalle('enlace_email');
-  if (enlace_email) enlace_email.href = `mailto:${correo_asesor}`;
+  if (enlace_email) {
+    enlace_email.href = correo_asesor ? `mailto:${correo_asesor}` : '#';
+    enlace_email.classList.toggle('oculto', !correo_asesor);
+  }
 
   const form_contacto = obtener_elemento_detalle('formulario_contacto');
   if (form_contacto) {
@@ -497,52 +501,49 @@ function actualizar_imagen_galeria() {
 /**
  * Alterna el estado de favorito.
  */
-function alternar_favorito_detalle() {
-  estado_detalle.es_favorito = !estado_detalle.es_favorito;
+async function alternar_favorito_detalle() {
+  const usuario = obtener_usuario_actual();
+  const token = localStorage.getItem('token');
 
-  const boton = obtener_elemento_detalle('boton_favorito_hero');
-  if (boton) {
-    boton.setAttribute('aria-pressed', String(estado_detalle.es_favorito));
-    boton.classList.toggle('favorito_activo', estado_detalle.es_favorito);
+  if (!usuario || !token) {
+    mostrar_notificacion_detalle('Inicia sesión para guardar en favoritos', 'info');
+    return;
   }
 
-  /* Guardar/eliminar de localStorage */
+  if (usuario.idRol === 2) {
+    mostrar_notificacion_detalle('Solo los compradores pueden guardar favoritos', 'info');
+    return;
+  }
+
   const prop = estado_detalle.propiedad_actual;
-  if (prop) {
-    const id = prop.idInmueble || prop.id;
-    let favoritos = JSON.parse(localStorage.getItem('favoritos') || '[]');
+  if (!prop) return;
+  const id = prop.idInmueble || prop.id;
+  const metodo = estado_detalle.es_favorito ? 'DELETE' : 'POST';
 
-    if (estado_detalle.es_favorito) {
-      if (!favoritos.includes(id)) favoritos.push(id);
-    } else {
-      favoritos = favoritos.filter(fId => fId !== id);
+  try {
+    const resp = await fetch(`${API_URL}/Favorito/${id}`, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (!resp.ok && resp.status !== 409) {
+      throw new Error('No se pudo actualizar favoritos');
     }
 
-    localStorage.setItem('favoritos', JSON.stringify(favoritos));
-  }
-
-  const mensaje = estado_detalle.es_favorito
-    ? '❤️ Guardado en favoritos'
-    : 'Removido de favoritos';
-  mostrar_notificacion_detalle(mensaje, estado_detalle.es_favorito ? 'exito' : 'info');
-}
-
-/**
- * Restaura el estado visual de favoritos desde localStorage.
- * @param {number|string} id
- */
-function restaurar_estado_favorito(id) {
-  const favoritos_guardados = localStorage.getItem('favoritos');
-  if (favoritos_guardados) {
-    const favoritos = JSON.parse(favoritos_guardados);
-    if (favoritos.includes(id)) {
-      estado_detalle.es_favorito = true;
-      const boton = obtener_elemento_detalle('boton_favorito_hero');
-      if (boton) {
-        boton.setAttribute('aria-pressed', 'true');
-        boton.classList.add('favorito_activo');
-      }
+    estado_detalle.es_favorito = !estado_detalle.es_favorito;
+    const boton = obtener_elemento_detalle('boton_favorito_hero');
+    if (boton) {
+      boton.setAttribute('aria-pressed', String(estado_detalle.es_favorito));
+      boton.classList.toggle('favorito_activo', estado_detalle.es_favorito);
     }
+
+    const mensaje = estado_detalle.es_favorito
+      ? '❤️ Guardado en favoritos'
+      : 'Removido de favoritos';
+    mostrar_notificacion_detalle(mensaje, estado_detalle.es_favorito ? 'exito' : 'info');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion_detalle(error.message || 'Error al actualizar favoritos', 'error');
   }
 }
 
@@ -610,15 +611,15 @@ async function manejar_envio_contacto(evento) {
   const usuario = obtener_usuario_actual();
   const token = localStorage.getItem('token');
 
-  if (!usuario) {
-    mostrar_notificacion('Debes iniciar sesión para contactar al vendedor', 'error');
+  if (!usuario || !token) {
+    mostrar_notificacion_detalle('Debes iniciar sesión para contactar al vendedor', 'error');
     return;
   }
 
   const mensaje = document.getElementById('input_mensaje_contacto').value.trim();
   const error_mensaje = document.getElementById('error_mensaje');
 
-  if (!mensaje) {
+  if (!mensaje || mensaje.length < 5) {
     error_mensaje.classList.remove('oculto');
     return;
   }
@@ -659,7 +660,7 @@ async function manejar_envio_contacto(evento) {
 
   } catch (error) {
     console.error(error);
-    mostrar_notificacion(error.message, 'error');
+    mostrar_notificacion_detalle(error.message, 'error');
   } finally {
     boton.disabled = false;
     boton.textContent = 'Enviar mensaje';
@@ -674,195 +675,6 @@ function restablecer_formulario() {
 
 
 /* ════════════════════════════════════════════════════════════
-   CALENDARIO DE VISITA
-════════════════════════════════════════════════════════════ */
-
-/**
- * Inicializa el calendario de visitas
- */
-function inicializar_calendario_visita() {
-  renderizar_calendario();
-}
-
-/**
- * Renderiza el calendario del mes actual
- */
-function renderizar_calendario() {
-  const mes = estado_detalle.calendario.mes_actual;
-  const grid_dias = document.getElementById('grid_dias_calendario');
-  const texto_mes = document.getElementById('texto_mes_actual');
-
-  if (!grid_dias || !texto_mes) return;
-
-  // Nombre del mes y año
-  const nombres_meses = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-  ];
-  texto_mes.textContent = `${nombres_meses[mes.getMonth()]} ${mes.getFullYear()}`;
-
-  // Primer día del mes y total de días
-  const primer_dia = new Date(mes.getFullYear(), mes.getMonth(), 1);
-  const ultimo_dia = new Date(mes.getFullYear(), mes.getMonth() + 1, 0);
-  const total_dias = ultimo_dia.getDate();
-  const dia_semana_inicio = primer_dia.getDay();
-
-  // Fecha actual para comparación
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-
-  let html = '';
-
-  // Días vacíos antes del primer día del mes
-  for (let i = 0; i < dia_semana_inicio; i++) {
-    html += '<div class="dia_calendario dia_vacio"></div>';
-  }
-
-  // Días del mes
-  for (let dia = 1; dia <= total_dias; dia++) {
-    const fecha = new Date(mes.getFullYear(), mes.getMonth(), dia);
-    fecha.setHours(0, 0, 0, 0);
-
-    const es_hoy = fecha.getTime() === hoy.getTime();
-    const es_pasado = fecha < hoy;
-    const es_seleccionado = estado_detalle.calendario.dia_seleccionado &&
-                           fecha.getTime() === estado_detalle.calendario.dia_seleccionado.getTime();
-
-    let clases = 'dia_calendario';
-    if (es_hoy) clases += ' dia_hoy';
-    if (es_pasado) clases += ' dia_inhabilitado';
-    if (es_seleccionado) clases += ' dia_seleccionado';
-
-    html += `<div class="${clases}" ${!es_pasado ? `onclick="seleccionar_dia_calendario(${dia})"` : ''}>${dia}</div>`;
-  }
-
-  grid_dias.innerHTML = html;
-}
-
-/**
- * Navega al mes anterior o siguiente
- * @param {number} direccion - -1 para anterior, 1 para siguiente
- */
-function navegar_mes_calendario(direccion) {
-  const nuevo_mes = new Date(estado_detalle.calendario.mes_actual);
-  nuevo_mes.setMonth(nuevo_mes.getMonth() + direccion);
-
-  // No permitir navegar a meses pasados
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const inicio_nuevo_mes = new Date(nuevo_mes.getFullYear(), nuevo_mes.getMonth(), 1);
-  inicio_nuevo_mes.setHours(0, 0, 0, 0);
-
-  if (inicio_nuevo_mes < hoy) return;
-
-  estado_detalle.calendario.mes_actual = nuevo_mes;
-  renderizar_calendario();
-}
-
-/**
- * Selecciona un día del calendario
- * @param {number} dia
- */
-function seleccionar_dia_calendario(dia) {
-  const fecha = new Date(
-    estado_detalle.calendario.mes_actual.getFullYear(),
-    estado_detalle.calendario.mes_actual.getMonth(),
-    dia
-  );
-  fecha.setHours(0, 0, 0, 0);
-
-  estado_detalle.calendario.dia_seleccionado = fecha;
-  estado_detalle.calendario.hora_seleccionada = null;
-
-  renderizar_calendario();
-  renderizar_horas_disponibles(fecha);
-}
-
-/**
- * Renderiza las horas disponibles para una fecha
- * @param {Date} fecha
- */
-function renderizar_horas_disponibles(fecha) {
-  const contenedor_horas = document.getElementById('contenedor_horas');
-  const grid_horas = document.getElementById('grid_horas');
-  const fecha_texto = document.getElementById('fecha_seleccionada_texto');
-  const resumen = document.getElementById('resumen_seleccion');
-
-  if (!contenedor_horas || !grid_horas) return;
-
-  // Formatear fecha
-  const opciones = { weekday: 'long', day: 'numeric', month: 'long' };
-  const fecha_formateada = fecha.toLocaleDateString('es-ES', opciones);
-  fecha_texto.textContent = fecha_formateada.charAt(0).toUpperCase() + fecha_formateada.slice(1);
-
-  // Horas disponibles (9:00 - 18:00)
-  const horas = [
-    '9:00', '10:00', '11:00', '12:00',
-    '14:00', '15:00', '16:00', '17:00', '18:00'
-  ];
-
-  // Simular algunas horas ocupadas aleatoriamente
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const es_hoy = fecha.getTime() === hoy.getTime();
-  const hora_actual = hoy.getHours();
-
-  grid_horas.innerHTML = horas.map(hora => {
-  const array = new Uint32Array(1);
-  window.crypto.getRandomValues(array);
-  const randomVal = array[0] / (0xFFFFFFFF + 1);
-  const es_ocupada = randomVal < 0.3; // 30% de probabilidad de estar ocupada
-
-    let clases = 'hora_disponible';
-    if (es_hora_pasada || es_ocupada) clases += ' hora_inhabilitada';
-
-    return `<div class="${clases}" ${!es_hora_pasada && !es_ocupada ? `onclick="seleccionar_hora('${hora}')"` : ''}>${hora}</div>`;
-  }).join('');
-
-  contenedor_horas.classList.remove('oculto');
-  resumen.classList.add('oculto');
-}
-
-/**
- * Selecciona una hora
- * @param {string} hora
- */
-function seleccionar_hora(hora) {
-  estado_detalle.calendario.hora_seleccionada = hora;
-
-  // Actualizar UI
-  document.querySelectorAll('.hora_disponible').forEach(el => {
-    el.classList.remove('hora_seleccionada');
-    if (el.textContent === hora) {
-      el.classList.add('hora_seleccionada');
-    }
-  });
-
-  // Mostrar resumen
-  const fecha = estado_detalle.calendario.dia_seleccionado;
-  const opciones = { weekday: 'long', day: 'numeric', month: 'long' };
-  const fecha_formateada = fecha.toLocaleDateString('es-ES', opciones);
-  const fecha_hora = `${fecha_formateada.charAt(0).toUpperCase() + fecha_formateada.slice(1)} a las ${hora}`;
-
-  document.getElementById('fecha_hora_resumen').textContent = fecha_hora;
-  document.getElementById('contenedor_horas').classList.add('oculto');
-  document.getElementById('resumen_seleccion').classList.remove('oculto');
-}
-
-/**
- * Reinicia la selección del calendario
- */
-function reiniciar_seleccion_calendario() {
-  estado_detalle.calendario.dia_seleccionado = null;
-  estado_detalle.calendario.hora_seleccionada = null;
-
-  document.getElementById('contenedor_horas').classList.add('oculto');
-  document.getElementById('resumen_seleccion').classList.add('oculto');
-  renderizar_calendario();
-}
-
-
-/* ════════════════════════════════════════════════════════════
    INICIALIZACIÓN & EVENT LISTENERS
 ════════════════════════════════════════════════════════════ */
 
@@ -872,9 +684,6 @@ function reiniciar_seleccion_calendario() {
 function inicializar_detalle() {
   /* Cargar datos desde la API */
   void cargar_detalle_inmueble();
-
-  /* Inicializar calendario de visitas */
-  inicializar_calendario_visita();
 
   /* ── Event Listeners globales ── */
 

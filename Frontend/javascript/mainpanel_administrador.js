@@ -316,6 +316,11 @@ function mapear_inmueble_admin(item) {
     propietario: item.propietario || `Usuario #${item.idUsuario}`,
     correo_prop: item.correoPropietario || '--',
     telefono_prop: item.telefonoPropietario || '--',
+    foto_prop: item.fotoPerfilPropietario || null,
+    observacion_rechazo: item.observacionRechazo || null,
+    documentos_subidos: item.documentosSubidos ?? 0,
+    documentos_aprobados: item.documentosAprobados ?? 0,
+    documentos_pendientes: item.documentosPendientes ?? 0,
     foto: foto_principal,
     imagenes,
     amenidades: Array.isArray(item.caracteristicas) ? item.caracteristicas : [],
@@ -749,27 +754,13 @@ function renderizar_detalle(inmueble_id) {
             </div>
           </div>
         </div>
-                     <!-- Certificado de libertad -->
-        <div class="panel_blanco">
+        <!-- Validación documental -->
+        <div id="panel_documentos_admin" class="panel_blanco">
           <div class="panel_blanco__encabezado">
-            <h3 class="panel_blanco__titulo">Verificar certificado de libertad</h3>
+            <h3 class="panel_blanco__titulo">Validación documental</h3>
           </div>
-          <div class="panel_blanco__cuerpo">
-            ${
-              inmueble.certificado_de_libertad
-                ? `<div style="display:flex;flex-direction:column;gap:0.75rem;">
-                    <iframe 
-                      src="${escapar_html(inmueble.certificado_de_libertad)}" 
-                      title="Certificado de libertad y tradición" 
-                      style="width:100%;height:450px;border-radius:0.5rem;border:1px solid #E5E7EB;background:#F9FAFB;"
-                      loading="lazy"
-                    ></iframe>
-                    <a href="${escapar_html(inmueble.certificado_de_libertad)}" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem;color:var(--color_primario, #2563EB);text-decoration:underline;width:fit-content;">
-                      Abrir PDF en pestaña nueva
-                    </a>
-                  </div>`
-                : '<p style="font-size:0.875rem;color:#9CA3AF;">El vendedor aún no ha adjuntado el certificado de libertad.</p>'
-            }
+          <div class="panel_blanco__cuerpo" id="cuerpo_documentos_admin">
+            <p style="font-size:0.875rem;color:#6B7280;">Cargando documentos del inmueble...</p>
           </div>
         </div>
 
@@ -857,12 +848,21 @@ function renderizar_detalle(inmueble_id) {
           </div>
           <div class="panel_blanco__cuerpo">
             <div class="info_propietario">
-              <div class="info_propietario__avatar">${escapar_html(obtener_iniciales(inmueble.propietario))}</div>
+              <div class="info_propietario__avatar">${
+                inmueble.foto_prop
+                  ? `<img src="${escapar_html(inmueble.foto_prop)}" alt="${escapar_html(inmueble.propietario)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" onerror="this.parentElement.textContent='${escapar_html(obtener_iniciales(inmueble.propietario))}'" />`
+                  : escapar_html(obtener_iniciales(inmueble.propietario))
+              }</div>
               <div>
                 <p class="info_propietario__nombre">${escapar_html(inmueble.propietario)}</p>
                 <p class="info_propietario__cargo">Propietario registrado</p>
               </div>
             </div>
+            ${
+              inmueble.observacion_rechazo
+                ? `<p style="margin-top:0.75rem;padding:0.6rem;border-radius:0.5rem;background:#FEF2F2;color:#991B1B;font-size:0.8rem;"><strong>Observación:</strong> ${escapar_html(inmueble.observacion_rechazo)}</p>`
+                : ''
+            }
             <div class="info_propietario__contacto">
               <div class="info_propietario__linea">
                 <img src="../assets/iconos/correo.svg" alt="" />
@@ -895,14 +895,130 @@ function renderizar_detalle(inmueble_id) {
       await agregar_imagen_inmueble(inmueble.id);
     });
   }
+
+  void cargar_documentos_admin(inmueble.id);
+}
+
+async function cargar_documentos_admin(inmueble_id) {
+  const cuerpo = document.getElementById('cuerpo_documentos_admin');
+  if (!cuerpo) return;
+
+  try {
+    const resumen = await fetch_api(`/DocumentoInmueble/inmueble/${inmueble_id}`);
+    const docs = Array.isArray(resumen?.documentosSubidos) ? resumen.documentosSubidos : [];
+    const faltantes = Array.isArray(resumen?.tiposFaltantes) ? resumen.tiposFaltantes : [];
+
+    const estadoResumen = resumen?.listoParaAprobar
+      ? `<span style="color:#166534;font-weight:700;">✓ Listo para aprobar (${resumen.obligatoriosAprobados}/${resumen.totalObligatorios} obligatorios aprobados)</span>`
+      : `<span style="color:#92400E;font-weight:700;">⏳ Pendiente (${resumen?.obligatoriosAprobados ?? 0}/${resumen?.totalObligatorios ?? 0} obligatorios aprobados)</span>`;
+
+    const htmlDocs = docs.length
+      ? docs.map((d) => {
+          const colores = {
+            aprobado: 'background:#DCFCE7;color:#166534;',
+            rechazado: 'background:#FEE2E2;color:#991B1B;',
+            pendiente: 'background:#FEF3C7;color:#92400E;',
+          };
+          const estiloBadge = colores[d.estadoValidacion] || colores.pendiente;
+          return `
+            <div style="border:1px solid #E5E7EB;border-radius:0.5rem;padding:0.75rem;display:flex;flex-direction:column;gap:0.5rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:0.88rem;color:#111827;">${escapar_html(d.nombreTipoDocumento || 'Documento')}</strong>
+                  ${d.esObligatorio ? '<span style="font-size:0.72rem;color:#991B1B;margin-left:0.35rem;">(Obligatorio)</span>' : ''}
+                  <p style="font-size:0.78rem;color:#6B7280;margin:0.15rem 0 0;">${escapar_html(d.nombreOriginal || 'Archivo adjunto')}</p>
+                </div>
+                <span style="font-size:0.75rem;font-weight:700;padding:0.2rem 0.6rem;border-radius:999px;${estiloBadge}">
+                  ${escapar_html(d.estadoValidacion)}
+                </span>
+              </div>
+              ${d.observacion ? `<p style="font-size:0.8rem;color:#991B1B;margin:0;"><strong>Observación:</strong> ${escapar_html(d.observacion)}</p>` : ''}
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button type="button" class="boton_accion boton_accion--neutro" onclick="ver_documento_admin(${d.idDocumento})">Ver documento</button>
+                <button type="button" class="boton_accion boton_accion--aprobar" onclick="revisar_documento_admin(${d.idDocumento}, 'aprobado', ${inmueble_id})">Aprobar</button>
+                <button type="button" class="boton_accion boton_accion--rechazar" onclick="revisar_documento_admin(${d.idDocumento}, 'rechazado', ${inmueble_id})">Rechazar</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<p style="font-size:0.85rem;color:#9CA3AF;">El vendedor aún no ha subido documentos.</p>';
+
+    const htmlFaltantes = faltantes.length
+      ? `<div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px dashed #E5E7EB;">
+          <p style="font-size:0.8rem;font-weight:600;color:#6B7280;margin-bottom:0.35rem;">Documentos faltantes por subir:</p>
+          <ul style="margin:0;padding-left:1.25rem;font-size:0.8rem;color:#6B7280;">
+            ${faltantes.map((f) => `<li>${escapar_html(f.nombre)} ${f.esObligatorio ? '(Obligatorio)' : '(Opcional)'}</li>`).join('')}
+          </ul>
+        </div>`
+      : '';
+
+    cuerpo.innerHTML = `
+      <p style="font-size:0.85rem;margin-bottom:0.75rem;">${estadoResumen}</p>
+      <div style="display:flex;flex-direction:column;gap:0.65rem;">${htmlDocs}</div>
+      ${htmlFaltantes}
+    `;
+  } catch (error) {
+    console.error(error);
+    cuerpo.innerHTML = '<p style="font-size:0.85rem;color:#DC2626;">No se pudieron cargar los documentos del inmueble.</p>';
+  }
+}
+
+async function ver_documento_admin(idDocumento) {
+  try {
+    const token = localStorage.getItem('token');
+    const resp = await fetch(`${API_BASE}/DocumentoInmueble/${idDocumento}/descargar`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) {
+      throw new Error(await resp.text() || 'No se pudo descargar el documento.');
+    }
+    const blob = await resp.blob();
+    const urlTemporal = URL.createObjectURL(blob);
+    window.open(urlTemporal, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(urlTemporal), 60000);
+  } catch (error) {
+    mostrar_notificacion(error.message || 'Error al abrir el documento.', 'error');
+  }
+}
+
+async function revisar_documento_admin(idDocumento, estadoValidacion, inmuebleId) {
+  let observacion = null;
+  if (estadoValidacion === 'rechazado') {
+    observacion = window.prompt('Indica el motivo del rechazo del documento (obligatorio):');
+    if (observacion === null) return;
+    observacion = observacion.trim();
+    if (!observacion) {
+      mostrar_notificacion('Debes indicar una observación para rechazar el documento.', 'error');
+      return;
+    }
+  }
+
+  try {
+    await fetch_api(`/DocumentoInmueble/${idDocumento}/revisar`, {
+      method: 'PATCH',
+      body: JSON.stringify({ estadoValidacion, observacion }),
+    });
+    mostrar_notificacion(`Documento ${estadoValidacion} correctamente.`, 'exito');
+    await recargar_inmuebles();
+    await cargar_documentos_admin(inmuebleId);
+  } catch (error) {
+    mostrar_notificacion(error.message || 'No se pudo revisar el documento.', 'error');
+  }
 }
 
 async function cambiar_estado_inmueble(inmueble_id, categoria_estado) {
   const idEstado = obtener_id_estado_por_categoria(categoria_estado);
+  let observacionRechazo = null;
+  if (categoria_estado === 'rechazado') {
+    const entrada = window.prompt('Motivo del rechazo de la publicación (opcional):');
+    if (entrada === null) return;
+    observacionRechazo = entrada.trim() || null;
+  }
+
   try {
     await fetch_api(`/Inmueble/${inmueble_id}/estado`, {
       method: 'PATCH',
-      body: JSON.stringify({ idEstado }),
+      body: JSON.stringify({ idEstado, observacionRechazo }),
     });
 
     await recargar_inmuebles();

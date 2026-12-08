@@ -632,5 +632,38 @@ namespace rever.Tests.Repositories
             enBd.IdEstado.Should().Be(3);
             enBd.ObservacionRechazo.Should().Be("Fotos no corresponden al inmueble");
         }
+
+        [Fact]
+        public async Task GetListadoVendedorAsync_RetornaSoloInmueblesActivosDelVendedor()
+        {
+            using var context = RepositoryTestHelper.CreateInMemoryContext();
+            var ciudad = new Ciudad { IdCiudad = 1, Nombre = "Bogotá" };
+            var localidad = new Localidad { IdLocalidad = 1, Nombre = "Chapinero", IdCiudad = 1, Ciudad = ciudad };
+            var tipo = new TipoInmueble { IdTipo = 1, Nombre = "Apartamento" };
+            var modo = new ModoTransaccion { IdModo = 1, Nombre = "Venta" };
+            var estado = new EstadoPublicacion { IdEstado = 1, Nombre = "pendiente" };
+            var vendedor10 = new Usuario { IdUsuario = 10, Nombre = "V10", Correo = "v10@rever.com", Contraseña = "h", Telefono = "3001112233", IdRol = 2 };
+            var vendedor20 = new Usuario { IdUsuario = 20, Nombre = "V20", Correo = "v20@rever.com", Contraseña = "h", Telefono = "3004445566", IdRol = 2 };
+
+            context.Ciudad.Add(ciudad);
+            context.Localidad.Add(localidad);
+            context.TipoInmueble.Add(tipo);
+            context.ModoTransaccion.Add(modo);
+            context.EstadoPublicacion.Add(estado);
+            context.Usuario.AddRange(vendedor10, vendedor20);
+
+            var propioActivo = CrearInmueble(1, idUsuario: 10);
+            var propioInactivo = CrearInmueble(2, idUsuario: 10);
+            propioInactivo.Activo = false;
+            var ajeno = CrearInmueble(3, idUsuario: 20);
+
+            context.Inmueble.AddRange(propioActivo, propioInactivo, ajeno);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var repository = new InmuebleRepository(context);
+            var resultado = (await repository.GetListadoVendedorAsync(10)).ToList();
+
+            resultado.Should().ContainSingle(i => i.IdInmueble == 1);
+        }
     }
 }

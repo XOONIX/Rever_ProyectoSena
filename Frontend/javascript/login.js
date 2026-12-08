@@ -470,9 +470,14 @@ if (formularioLogin) {
             // 1. Convierte la respuesta en JSON para sacar el token
             const resultado = await response.json();
 
-            // 2. Guardar el token en el almacenamiento local
+            // 2. Guardar el token y foto de perfil en el almacenamiento local
             localStorage.setItem('sesion_activa', 'true');
             localStorage.setItem('token', resultado.token);
+            if (resultado.fotoPerfilUrl) {
+                localStorage.setItem('foto_perfil_url', resultado.fotoPerfilUrl);
+            } else {
+                localStorage.removeItem('foto_perfil_url');
+            }
 
             // 3. datos del usuario usando el token guardado
             const usuario = obtener_usuario_actual();
@@ -532,6 +537,9 @@ document.addEventListener('DOMContentLoaded', () => {
         globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     } else if (urlParams.get('error') === 'invalid_token') {
         mostrar_alerta_login('El enlace de confirmación no es válido o ya expiró.', 'error');
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
+    } else if (urlParams.get('error') === 'expired_token') {
+        mostrar_alerta_login('El enlace de confirmación expiró (vigencia de 15 minutos). Solicita un nuevo registro.', 'error');
         globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     } else if (esReset && emailParam && tokenParam) {
         estadoRecuperacion.correo = emailParam;

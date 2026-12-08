@@ -62,9 +62,7 @@ namespace Extensions
                 : $"{carpeta_limpia}/{nombre_unico}";
 
             var blob = container.GetBlobClient(blob_name);
-            var tipo_contenido = !string.IsNullOrWhiteSpace(content_type)
-                ? content_type
-                : ObtenerMimeDesdeExtension(extension);
+            var tipo_contenido = ObtenerMimeDesdeExtension(extension);
 
             await blob.UploadAsync(
                 contenido,
@@ -133,9 +131,7 @@ namespace Extensions
 
             var blob_name = $"{Guid.NewGuid():N}{extension}";
             var blob = container.GetBlobClient(blob_name);
-            var tipo_contenido = !string.IsNullOrWhiteSpace(content_type)
-                ? content_type
-                : ObtenerMimeDesdeExtension(extension);
+            var tipo_contenido = ObtenerMimeDesdeExtension(extension);
 
             await blob.UploadAsync(
                 contenido,
@@ -249,8 +245,6 @@ namespace Extensions
                 "image/jpeg" or "image/jpg" => ".jpg",
                 "image/png" => ".png",
                 "image/webp" => ".webp",
-                "image/gif" => ".gif",
-                "image/bmp" => ".bmp",
                 "application/pdf" => ".pdf",
                 _ => ".png"
             };
@@ -263,8 +257,6 @@ namespace Extensions
                 ".jpg" or ".jpeg" => "image/jpeg",
                 ".png" => "image/png",
                 ".webp" => "image/webp",
-                ".gif" => "image/gif",
-                ".bmp" => "image/bmp",
                 ".pdf" => "application/pdf",
                 _ => "application/octet-stream"
             };

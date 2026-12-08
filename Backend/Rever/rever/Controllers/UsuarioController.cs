@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using rever.Dtos;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using System;
@@ -20,7 +21,6 @@ namespace rever.Controllers
     [Authorize(Roles = "1,2,3")]
     public class UsuarioController : ControllerBase
     {
-        private static readonly string[] extensiones_foto_permitidas = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
         private const long tamano_maximo_foto_bytes = 10 * 1024 * 1024; // 10 MB
 
         private readonly IUsuarioRepository _usuario_repository;
@@ -203,7 +203,10 @@ namespace rever.Controllers
                 exist.Nombre = usuario.Nombre;
                 exist.Correo = usuario.Correo;
                 exist.Telefono = usuario.Telefono;
-                exist.IdRol = usuario.IdRol;
+                if (User.EsAdministrador() || usuario.IdRol != 1)
+                {
+                    exist.IdRol = usuario.IdRol;
+                }
 
                 if (usuario.FotoPerfilUrl != null)
                 {
@@ -219,6 +222,85 @@ namespace rever.Controllers
 
                 // Ocultar la contraseña antes de devolver el objeto al cliente
                 exist.Contraseña = null!;
+
+                return StatusCode(200, exist);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"500: Error interno del servidor. Detalle: {ex.Message}");
+            }
+        }
+
+        [HttpPut("perfil")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> ActualizarPerfil([FromBody] ActualizarUsuarioDto dto)
+        {
+            try
+            {
+                if (dto == null || dto.IdUsuario <= 0)
+                {
+                    return StatusCode(400, "400: Los datos para actualizar o el ID no son válidos.");
+                }
+
+                if (!User.EsDueñoOAdmin(dto.IdUsuario))
+                {
+                    return StatusCode(403, "403: No puedes actualizar la cuenta de otro usuario.");
+                }
+
+                var exist = await _usuario_repository.GetUsuarioById(dto.IdUsuario);
+                if (exist == null)
+                {
+                    return StatusCode(404, $"404: No se puede actualizar. El usuario con ID {dto.IdUsuario} no existe.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(dto.NuevaContraseña))
+                {
+                    if (dto.NuevaContraseña.Length < 8)
+                    {
+                        return StatusCode(400, "400: La nueva contraseña debe tener al menos 8 caracteres.");
+                    }
+
+                    exist.Contraseña = BCrypt.Net.BCrypt.HashPassword(dto.NuevaContraseña);
+                }
+
+                if (dto.IdRol.HasValue && dto.IdRol.Value != exist.IdRol)
+                {
+                    bool es_admin = User.EsAdministrador();
+                    if (!es_admin && dto.IdRol.Value == 1)
+                    {
+                        return StatusCode(403, "403: No tienes permisos para asignarte el rol de administrador.");
+                    }
+
+                    if (!es_admin && dto.IdRol.Value != 2 && dto.IdRol.Value != 3)
+                    {
+                        return StatusCode(400, "400: Solo se permite seleccionar rol de vendedor (2) o comprador (3).");
+                    }
+
+                    exist.IdRol = dto.IdRol.Value;
+                }
+
+                exist.Nombre = dto.Nombre.Trim();
+                exist.Telefono = dto.Telefono.Trim();
+
+                if (dto.FotoPerfilUrl != null)
+                {
+                    exist.FotoPerfilUrl = string.IsNullOrWhiteSpace(dto.FotoPerfilUrl) ? null : dto.FotoPerfilUrl.Trim();
+                }
+
+                var actualizado = await _usuario_repository.PutUsuario(exist);
+                if (!actualizado)
+                {
+                    return StatusCode(500, "500: No se pudo actualizar el perfil.");
+                }
+
+                exist.Contraseña = null!;
+                exist.TokenConfirmacion = null;
+                exist.TokenRecuperacion = null;
 
                 return StatusCode(200, exist);
             }
@@ -306,25 +388,13 @@ namespace rever.Controllers
                     return StatusCode(403, "403: No puedes modificar la foto de perfil de otro usuario.");
                 }
 
-                if (archivo == null || archivo.Length == 0)
+                var validacion = ArchivoValidador.ValidarImagenEstandar(
+                    archivo,
+                    tamano_maximo_foto_bytes,
+                    "Debes adjuntar una imagen de perfil válida.");
+                if (!validacion.EsValido)
                 {
-                    return StatusCode(400, new { message = "Debes adjuntar una imagen de perfil válida." });
-                }
-
-                if (archivo.Length > tamano_maximo_foto_bytes)
-                {
-                    return StatusCode(400, new { message = "La imagen supera el tamaño máximo permitido de 10 MB." });
-                }
-
-                var extension = Path.GetExtension(archivo.FileName ?? string.Empty).ToLowerInvariant();
-                var tipo_mime = (archivo.ContentType ?? string.Empty).ToLowerInvariant();
-                var es_imagen_valida =
-                    (!string.IsNullOrEmpty(extension) && extensiones_foto_permitidas.Contains(extension)) ||
-                    (string.IsNullOrEmpty(extension) && tipo_mime.StartsWith("image/"));
-
-                if (!es_imagen_valida || (!string.IsNullOrEmpty(tipo_mime) && !tipo_mime.StartsWith("image/")))
-                {
-                    return StatusCode(400, new { message = "Formato no permitido. Usa imágenes JPG, PNG, WEBP, GIF o BMP." });
+                    return StatusCode(400, new { message = validacion.Error });
                 }
 
                 var exist = await _usuario_repository.GetUsuarioById(id);
@@ -347,12 +417,17 @@ namespace rever.Controllers
                     carpeta_perfiles = "imagenperfil";
                 }
 
-                await using var stream = archivo.OpenReadStream();
-                var nombre_seguro = string.IsNullOrWhiteSpace(archivo.FileName) ? "perfil.png" : Path.GetFileName(archivo.FileName);
+                await using var stream = archivo!.OpenReadStream();
+                var nombre_base = Path.GetFileName(archivo.FileName ?? string.Empty);
+                var nombre_seguro = string.IsNullOrWhiteSpace(nombre_base)
+                    ? $"perfil{validacion.ExtensionCanonica}"
+                    : string.IsNullOrEmpty(Path.GetExtension(nombre_base))
+                        ? $"{nombre_base}{validacion.ExtensionCanonica}"
+                        : nombre_base;
                 var url_generada = await _blob_storage_service.SubirImagenEnCarpetaAsync(
                     stream,
                     nombre_seguro,
-                    archivo.ContentType,
+                    validacion.ContentTypeCanonico,
                     carpeta_perfiles);
 
                 if (string.IsNullOrWhiteSpace(url_generada))

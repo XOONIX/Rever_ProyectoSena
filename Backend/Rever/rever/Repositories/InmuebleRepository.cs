@@ -62,7 +62,6 @@ namespace rever.Repositories
             exist.Longitud = inmueble.Longitud;
             exist.IdUsuario = inmueble.IdUsuario;
             exist.IdEstado = inmueble.IdEstado;
-            _context.Inmueble.Update(inmueble);
             await _context.SaveChangesAsync();
             return true;
         }
@@ -227,6 +226,71 @@ namespace rever.Repositories
                     Propietario = i.Usuario != null ? i.Usuario.Nombre : null,
                     CorreoPropietario = i.Usuario != null ? i.Usuario.Correo : null,
                     TelefonoPropietario = i.Usuario != null ? i.Usuario.Telefono : null,
+                    FotoPerfilPropietario = i.Usuario != null ? i.Usuario.FotoPerfilUrl : null,
+                    ImagenUrl = i.Imagenes
+                        .OrderByDescending(img => img.Portada)
+                        .ThenBy(img => img.IdImagen)
+                        .Select(img => img.Url)
+                        .FirstOrDefault(),
+                    ObservacionRechazo = i.ObservacionRechazo,
+                    DocumentosSubidos = i.Documentos.Count(),
+                    DocumentosAprobados = i.Documentos.Count(d => d.EstadoValidacion == "aprobado"),
+                    DocumentosPendientes = i.Documentos.Count(d => d.EstadoValidacion == "pendiente"),
+                    Imagenes = i.Imagenes
+                        .OrderByDescending(img => img.Portada)
+                        .ThenBy(img => img.IdImagen)
+                        .Select(img => new InmuebleImagenAdminDto
+                        {
+                            IdImagen = img.IdImagen,
+                            Url = img.Url,
+                            Portada = img.Portada
+                        })
+                        .ToList(),
+                    Caracteristicas = i.InmuebleCaracteristicas
+                        .Where(ic => ic.Caracteristica != null)
+                        .Select(ic => ic.Caracteristica!.Nombre)
+                        .ToList(),
+                })
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<InmuebleAdminDto>> GetListadoVendedorAsync(int id_usuario)
+        {
+            return await _context.Inmueble
+                .Where(i => i.IdUsuario == id_usuario && i.Activo)
+                .Include(i => i.Localidad).ThenInclude(l => l!.Ciudad)
+                .Include(i => i.TipoInmueble)
+                .Include(i => i.ModoTransaccion)
+                .Include(i => i.EstadoPublicacion)
+                .Include(i => i.Usuario)
+                .Include(i => i.Imagenes)
+                .Include(i => i.InmuebleCaracteristicas).ThenInclude(ic => ic.Caracteristica)
+                .OrderByDescending(i => i.FechaPublicacion)
+                .ThenByDescending(i => i.IdInmueble)
+                .Select(i => new InmuebleAdminDto
+                {
+                    IdInmueble = i.IdInmueble,
+                    Titulo = i.Titulo,
+                    Descripcion = i.Descripcion,
+                    Precio = i.Precio,
+                    Direccion = i.Direccion,
+                    Ciudad = i.Localidad != null && i.Localidad.Ciudad != null ? i.Localidad.Ciudad.Nombre : null,
+                    Localidad = i.Localidad != null ? i.Localidad.Nombre : null,
+                    Tipo = i.TipoInmueble != null ? i.TipoInmueble.Nombre : null,
+                    Modo = i.ModoTransaccion != null ? i.ModoTransaccion.Nombre.ToLower() : null,
+                    Habitaciones = i.Habitaciones,
+                    Banos = i.Baños,
+                    MetrosCuadrados = i.MetrosCuadrados,
+                    Pisos = i.Pisos,
+                    Estrato = i.Estrato,
+                    IdEstado = i.IdEstado,
+                    Estado = i.EstadoPublicacion != null ? i.EstadoPublicacion.Nombre : null,
+                    FechaPublicacion = i.FechaPublicacion,
+                    IdUsuario = i.IdUsuario,
+                    Propietario = i.Usuario != null ? i.Usuario.Nombre : null,
+                    CorreoPropietario = i.Usuario != null ? i.Usuario.Correo : null,
+                    TelefonoPropietario = i.Usuario != null ? i.Usuario.Telefono : null,
+                    FotoPerfilPropietario = i.Usuario != null ? i.Usuario.FotoPerfilUrl : null,
                     ImagenUrl = i.Imagenes
                         .OrderByDescending(img => img.Portada)
                         .ThenBy(img => img.IdImagen)

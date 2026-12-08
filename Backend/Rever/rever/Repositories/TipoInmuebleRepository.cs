@@ -44,7 +44,6 @@ namespace rever.Repositories
             }
 
             exist.Nombre = tipo_inmueble.Nombre;
-            _context.TipoInmueble.Update(tipo_inmueble);
             await _context.SaveChangesAsync();
             return true;
         }

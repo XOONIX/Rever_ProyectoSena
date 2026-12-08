@@ -620,7 +620,7 @@ namespace rever.Tests.Controllers
                 .Build();
             var controller = new ImagenController(_imagenRepositoryMock.Object, _inmuebleRepositoryMock.Object, configuration: config);
 
-            var bytes = new byte[] { 137, 80, 78, 71 };
+            var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
             using var ms = new MemoryStream(bytes);
             var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "foto.png")
             {
@@ -648,7 +648,7 @@ namespace rever.Tests.Controllers
                 _inmuebleRepositoryMock.Object,
                 blobMock.Object);
 
-            var bytes = new byte[] { 137, 80, 78, 71 };
+            var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
             using var ms = new MemoryStream(bytes);
             var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "apartamento.png")
             {
@@ -676,7 +676,7 @@ namespace rever.Tests.Controllers
                 _inmuebleRepositoryMock.Object,
                 blobMock.Object);
 
-            var bytes = new byte[] { 137, 80, 78, 71 };
+            var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
             using var ms = new MemoryStream(bytes);
             var formFile = new FormFile(ms, 0, bytes.Length, "archivo", "apartamento.png")
             {
@@ -688,6 +688,32 @@ namespace rever.Tests.Controllers
 
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(502);
+        }
+
+        [Fact]
+        public async Task SubirImagen_ArchivoFalsificadoOSvgSinExtension_RetornaBadRequest()
+        {
+            var bytesFalsos = Encoding.UTF8.GetBytes("MZ-no-es-jpg");
+            using var msFalso = new MemoryStream(bytesFalsos);
+            var jpgFalso = new FormFile(msFalso, 0, bytesFalsos.Length, "archivo", "malware.jpg")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/jpeg"
+            };
+
+            var svgBytes = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
+            using var msSvg = new MemoryStream(svgBytes);
+            var svgSinExt = new FormFile(msSvg, 0, svgBytes.Length, "archivo", "imagen")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/svg+xml"
+            };
+
+            var resFalso = await _sut.SubirImagen(jpgFalso);
+            var resSvg = await _sut.SubirImagen(svgSinExt);
+
+            resFalso.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
+            resSvg.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
         }
 
         #endregion

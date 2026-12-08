@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using rever.Controllers;
+using rever.Dtos;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using rever.Tests.Helpers;
@@ -795,7 +796,7 @@ namespace rever.Tests.Controllers
         [Fact]
         public async Task SubirFotoPerfil_UsuarioDeOtro_RetornaForbidden()
         {
-            var bytes = new byte[] { 137, 80, 78, 71 };
+            var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
             using var ms = new MemoryStream(bytes);
             var file = new FormFile(ms, 0, bytes.Length, "archivo", "avatar.png")
             {
@@ -827,6 +828,32 @@ namespace rever.Tests.Controllers
         }
 
         [Fact]
+        public async Task SubirFotoPerfil_ArchivoFalsificadoOSvg_RetornaBadRequest()
+        {
+            var bytesFalsos = Encoding.UTF8.GetBytes("<html>alert(1)</html>");
+            using var ms = new MemoryStream(bytesFalsos);
+            var file = new FormFile(ms, 0, bytesFalsos.Length, "archivo", "avatar.png")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var svgBytes = Encoding.UTF8.GetBytes("<svg></svg>");
+            using var msSvg = new MemoryStream(svgBytes);
+            var svgFile = new FormFile(msSvg, 0, svgBytes.Length, "archivo", "")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "image/svg+xml"
+            };
+
+            var resFalso = await _sut.SubirFotoPerfil(7, file);
+            var resSvg = await _sut.SubirFotoPerfil(7, svgFile);
+
+            resFalso.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
+            resSvg.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
         public async Task SubirFotoPerfil_Valida_SubeEnCarpetaImagenPerfilYEliminaAnterior()
         {
             var usuario = CrearUsuarioModelo(7);
@@ -850,7 +877,7 @@ namespace rever.Tests.Controllers
             _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(usuario);
             _repositoryMock.Setup(r => r.PutUsuario(It.IsAny<Usuario>())).ReturnsAsync(true);
 
-            var bytes = new byte[] { 137, 80, 78, 71 };
+            var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
             using var ms = new MemoryStream(bytes);
             var file = new FormFile(ms, 0, bytes.Length, "archivo", "avatar.png")
             {
@@ -888,6 +915,107 @@ namespace rever.Tests.Controllers
             result.Should().BeOfType<OkObjectResult>();
             usuario.FotoPerfilUrl.Should().BeNull();
             blobMock.Verify(b => b.EliminarImagenPorUrlAsync(urlAnterior), Times.Once);
+        }
+
+        #endregion
+
+        #region Pruebas de ActualizarPerfil (PUT perfil)
+
+        [Fact]
+        public async Task ActualizarPerfil_SinNuevaContrasena_ConservaHashYRetornaOk()
+        {
+            var exist = CrearUsuarioModelo(7, "user@correo.com", "hashExistente", 3);
+            string? contraseñaGuardada = null;
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(exist);
+            _repositoryMock
+                .Setup(r => r.PutUsuario(exist))
+                .Callback<Usuario>(u => contraseñaGuardada = u.Contraseña)
+                .ReturnsAsync(true);
+
+            var dto = new ActualizarUsuarioDto
+            {
+                IdUsuario = 7,
+                Nombre = "Nuevo Nombre",
+                Telefono = "3009998877",
+                IdRol = 2,
+                NuevaContraseña = null
+            };
+
+            var result = await _sut.ActualizarPerfil(dto);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            exist.Nombre.Should().Be("Nuevo Nombre");
+            exist.IdRol.Should().Be(2);
+            contraseñaGuardada.Should().Be("hashExistente");
+            _repositoryMock.Verify(r => r.PutUsuario(exist), Times.Once);
+        }
+
+        [Fact]
+        public async Task ActualizarPerfil_ContrasenaCorta_RetornaBadRequest()
+        {
+            var exist = CrearUsuarioModelo(7, "user@correo.com", "hashExistente", 3);
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(exist);
+
+            var dto = new ActualizarUsuarioDto
+            {
+                IdUsuario = 7,
+                Nombre = "Nuevo Nombre",
+                Telefono = "3009998877",
+                NuevaContraseña = "123"
+            };
+
+            var result = await _sut.ActualizarPerfil(dto);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task ActualizarPerfil_NoAdminIntentaRolAdmin_RetornaForbidden()
+        {
+            var exist = CrearUsuarioModelo(7, "user@correo.com", "hashExistente", 3);
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(exist);
+
+            var dto = new ActualizarUsuarioDto
+            {
+                IdUsuario = 7,
+                Nombre = "Nuevo Nombre",
+                Telefono = "3009998877",
+                IdRol = 1
+            };
+
+            var result = await _sut.ActualizarPerfil(dto);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(403);
+        }
+
+        [Fact]
+        public async Task ActualizarPerfil_ConNuevaContrasenaValida_HasheaYRetornaOk()
+        {
+            var exist = CrearUsuarioModelo(7, "user@correo.com", "hashAntiguo", 3);
+            string? hashGuardado = null;
+            _repositoryMock.Setup(r => r.GetUsuarioById(7)).ReturnsAsync(exist);
+            _repositoryMock
+                .Setup(r => r.PutUsuario(It.IsAny<Usuario>()))
+                .Callback<Usuario>(u => hashGuardado = u.Contraseña)
+                .ReturnsAsync(true);
+
+            var dto = new ActualizarUsuarioDto
+            {
+                IdUsuario = 7,
+                Nombre = "Actualizado",
+                Telefono = "3001112233",
+                NuevaContraseña = "NuevaClaveSegura123"
+            };
+
+            var result = await _sut.ActualizarPerfil(dto);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            hashGuardado.Should().NotBeNullOrEmpty();
+            BCrypt.Net.BCrypt.Verify("NuevaClaveSegura123", hashGuardado!).Should().BeTrue();
         }
 
         #endregion

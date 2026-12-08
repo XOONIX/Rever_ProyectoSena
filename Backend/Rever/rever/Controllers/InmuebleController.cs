@@ -181,7 +181,10 @@ namespace rever.Controllers
                 exist.Pisos = inmueble.Pisos;
                 exist.Latitud = inmueble.Latitud;
                 exist.Longitud = inmueble.Longitud;
-                exist.IdEstado = inmueble.IdEstado;
+                if (User.EsAdministrador() || User.IsInRole("administrador") || User.IsInRole("Admin"))
+                {
+                    exist.IdEstado = inmueble.IdEstado;
+                }
                 // IdUsuario NO se actualiza aquí — el dueño de un inmueble no debería
                 // poder "regalárselo" a otro usuario cambiando este campo desde el formulario.
 
@@ -258,6 +261,30 @@ namespace rever.Controllers
             try
             {
                 var inmuebles = await _inmueble_repository.GetListadoAdminAsync();
+                return Ok(inmuebles);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"500 Error Interno: {ex.Message}");
+            }
+        }
+
+        [HttpGet("mis-inmuebles")]
+        [Authorize(Roles = "1,2")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> ListarMisInmuebles()
+        {
+            try
+            {
+                var id_usuario = obtener_id_usuario_token();
+                if (!id_usuario.HasValue)
+                {
+                    return StatusCode(401, "401: No se pudo verificar la identidad desde el token.");
+                }
+
+                var inmuebles = await _inmueble_repository.GetListadoVendedorAsync(id_usuario.Value);
                 return Ok(inmuebles);
             }
             catch (Exception ex)

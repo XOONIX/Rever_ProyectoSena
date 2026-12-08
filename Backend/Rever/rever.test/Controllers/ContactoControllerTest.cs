@@ -1,7 +1,9 @@
+using Extensions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using rever.Controllers;
+using rever.Dtos;
 using rever.Models;
 using rever.Repositories.Interfaces;
 using rever.Tests.Helpers;
@@ -516,6 +518,81 @@ namespace rever.Tests.Controllers
             var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
             objectResult.StatusCode.Should().Be(500);
             objectResult.Value.Should().Be("500: Error interno del servidor.");
+        }
+
+        [Fact]
+        public async Task CrearContacto_MensajeVacio_RetornaBadRequest()
+        {
+            var result = await _sut.CrearContacto(new Contacto { IdInmueble = 1, Mensaje = "   " });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task CrearContacto_ConInmuebleYServicios_NotificaAlVendedorPorCorreo()
+        {
+            var userRepoMock = new Mock<IUsuarioRepository>();
+            var inmuebleRepoMock = new Mock<IInmuebleRepository>();
+            var emailMock = new Mock<IEmailService>();
+
+            var controller = new ContactoController(
+                _repositoryMock.Object,
+                userRepoMock.Object,
+                inmuebleRepoMock.Object,
+                emailMock.Object);
+            ControllerTestHelper.AsignarUsuario(controller, ControllerTestHelper.CrearUsuario(12, "3"));
+
+            var inmueble = ControllerTestHelper.CrearInmueble(idUsuario: 25, idInmueble: 5);
+            inmuebleRepoMock.Setup(r => r.GetInmuebleById(5)).ReturnsAsync(inmueble);
+            _repositoryMock.Setup(r => r.PostContacto(It.IsAny<Contacto>())).ReturnsAsync(true);
+
+            userRepoMock.Setup(r => r.GetUsuarioById(25)).ReturnsAsync(new Usuario
+            {
+                IdUsuario = 25,
+                Nombre = "Vendedor Uno",
+                Correo = "vendedor@rever.com",
+                Contraseña = "hash",
+                Telefono = "3101112233",
+                IdRol = 2
+            });
+            userRepoMock.Setup(r => r.GetUsuarioById(12)).ReturnsAsync(new Usuario
+            {
+                IdUsuario = 12,
+                Nombre = "Comprador Uno",
+                Correo = "comprador@rever.com",
+                Contraseña = "hash",
+                Telefono = "3204445566",
+                IdRol = 3
+            });
+
+            var result = await controller.CrearContacto(new Contacto
+            {
+                IdInmueble = 5,
+                IdVendedor = 0,
+                Mensaje = "Estoy muy interesado en visitar el apartamento."
+            });
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            _repositoryMock.Verify(r => r.PostContacto(It.Is<Contacto>(c => c.IdVendedor == 25 && c.IdComprador == 12)), Times.Once);
+            emailMock.Verify(e => e.SendEmailAsync("vendedor@rever.com", It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ListarRecibidos_UsuarioAutenticado_RetornaContactosDelVendedor()
+        {
+            ControllerTestHelper.AsignarUsuario(_sut, ControllerTestHelper.CrearUsuario(25, "2"));
+            var esperado = new List<ContactoRespuestaDto>
+            {
+                new() { IdContacto = 1, IdInmueble = 5, IdVendedor = 25, NombreComprador = "Ana", Mensaje = "Hola" }
+            };
+            _repositoryMock.Setup(r => r.GetContactosPorVendedorAsync(25)).ReturnsAsync(esperado);
+
+            var result = await _sut.ListarRecibidos();
+
+            var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+            ok.Value.Should().BeEquivalentTo(esperado);
         }
 
         #endregion

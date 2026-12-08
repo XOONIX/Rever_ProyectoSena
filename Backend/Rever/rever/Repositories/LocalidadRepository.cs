@@ -44,8 +44,8 @@ namespace rever.Repositories
                 return false;
             }
 
-            exist.IdLocalidad = localidad.IdLocalidad;
-            _context.Localidad.Update(localidad);
+            exist.Nombre = localidad.Nombre;
+            exist.IdCiudad = localidad.IdCiudad;
             await _context.SaveChangesAsync();
             return true;
         }

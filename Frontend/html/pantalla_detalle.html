@@ -246,7 +246,24 @@
             <p id="precio_contacto" class="precio_contacto"></p>
           </div>
 
-                    <!-- Formulario de contacto -->
+          <!-- Tarjeta del asesor / vendedor -->
+          <div class="tarjeta_asesor">
+            <div id="avatar_asesor" class="avatar_asesor" aria-hidden="true">A</div>
+            <div class="info_asesor">
+              <p class="etiqueta_asesor">Publicado por</p>
+              <p id="nombre_asesor" class="nombre_asesor">Asesor comercial</p>
+            </div>
+            <div class="acciones_rapidas_asesor">
+              <a id="enlace_llamar" href="tel:" class="boton_icono_contacto" aria-label="Llamar al vendedor">
+                <img src="../assets/iconos/telefono.svg" alt="" width="18" height="18" />
+              </a>
+              <a id="enlace_email" href="mailto:" class="boton_icono_contacto" aria-label="Enviar correo al vendedor">
+                <img src="../assets/iconos/correo.svg" alt="" width="18" height="18" />
+              </a>
+            </div>
+          </div>
+
+          <!-- Formulario de contacto -->
           <div class="contenedor_formulario_contacto">
 
             <!-- Estado no ha iniciado sesión -->
@@ -255,74 +272,48 @@
                 <path d="M12 2a5 5 0 0 1 5 5v3H7V7a5 5 0 0 1 5-5z"/>
                 <rect x="4" y="10" width="16" height="10" rx="2"/>
               </svg>
-              <p class="titulo_prompt_login">Inicia sesión para agendar visita</p>
-              <p class="subtexto_prompt_login">Necesitas una cuenta para agendar visitas a esta propiedad.</p>
+              <p class="titulo_prompt_login">Inicia sesión para contactar al vendedor</p>
+              <p class="subtexto_prompt_login">Necesitas una cuenta para enviarle un mensaje directo al propietario.</p>
               <div class="acciones_prompt_login">
                 <a id="enlace_login_contacto" href="login.html" class="boton_enviar_contacto">Iniciar sesión</a>
                 <a id="enlace_registro_contacto" href="registro.html" class="boton_secundario">Registrarme</a>
               </div>
             </div>
+
             <!-- Formulario -->
             <form id="formulario_contacto" class="formulario_contacto" novalidate onsubmit="manejar_envio_contacto(event)">
               <p class="campo_formulario__ayuda">
                 Enviando como: <strong id="texto_usuario_contacto">—</strong>
               </p>
 
-              <!-- Calendario para agendar visita -->
-              <!--<div class="seccion_calendario_visita">
-                <p class="titulo_calendario">Agendar visita</p>
-                <p class="subtitulo_calendario">Selecciona el día y hora para visitar la propiedad</p> -->
-
-                <!-- Navegación del calendario -->
-                <!--<div class="navegacion_calendario">
-                  <button type="button" class="boton_navegacion_calendario" onclick="navegar_mes_calendario(-1)" aria-label="Mes anterior">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="15 18 9 12 15 6"/>
-                    </svg>
-                  </button>
-                  <span id="texto_mes_actual" class="texto_mes_actual"></span>
-                  <button type="button" class="boton_navegacion_calendario" onclick="navegar_mes_calendario(1)" aria-label="Mes siguiente">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="9 18 15 12 9 6"/>
-                    </svg>
-                  </button>
-                </div> -->
-
-                <!-- Días de la semana -->
-                <!--<div class="dias_semana_calendario">
-                  <span>Dom</span>
-                  <span>Lun</span>
-                  <span>Mar</span>
-                  <span>Mié</span>
-                  <span>Jue</span>
-                  <span>Vie</span>
-                  <span>Sáb</span>
-                </div>-->
-
-                <!-- Grid de días -->
-                <div id="grid_dias_calendario" class="grid_dias_calendario" role="grid" aria-label="Días disponibles para visita"></div>
-
-                <!-- Selector de horas -->
-                <div id="contenedor_horas" class="contenedor_horas oculto">
-                  <p class="titulo_selector_horas">Horas disponibles para <span id="fecha_seleccionada_texto"></span></p>
-                  <div id="grid_horas" class="grid_horas" role="group" aria-label="Horarios disponibles"></div>
-                </div>
-
-                <!-- Resumen de selección -->
-                <div id="resumen_seleccion" class="resumen_seleccion oculto">
-                  <p class="texto_resumen">
-                    Visita agendada: <strong id="fecha_hora_resumen"></strong>
-                  </p>
-                  <button type="button" class="boton_cambiar_seleccion" onclick="reiniciar_seleccion_calendario()">
-                    Cambiar selección
-                  </button>
-                </div>
+              <div class="grupo_campo_contacto">
+                <label for="input_mensaje_contacto" class="etiqueta_campo_contacto">Mensaje para el vendedor</label>
+                <textarea
+                  id="input_mensaje_contacto"
+                  class="textarea_contacto"
+                  rows="4"
+                  minlength="5"
+                  placeholder="Hola, estoy interesado en esta propiedad y me gustaría recibir más información..."
+                  required
+                ></textarea>
+                <p id="error_mensaje" class="mensaje_error_contacto oculto" role="alert">
+                  Escribe un mensaje de al menos 5 caracteres.
+                </p>
               </div>
 
-              <button type="submit" id="boton_enviar_contacto" class="boton_enviar_contacto" aria-label="Favoritos" onclick="ir_a_agendar()">
-                Agendar visita 
+              <button type="submit" id="boton_enviar_contacto" class="boton_enviar_contacto">
+                Enviar mensaje
               </button>
             </form>
+
+            <!-- Estado de éxito -->
+            <div id="estado_exito_contacto" class="estado_exito_contacto oculto" role="status" aria-live="polite">
+              <p class="titulo_exito_contacto">¡Mensaje enviado!</p>
+              <p id="subtexto_exito_contacto" class="subtexto_exito_contacto"></p>
+              <button type="button" class="boton_secundario" onclick="restablecer_formulario()">
+                Enviar otro mensaje
+              </button>
+            </div>
 
           </div><!-- /contenedor_formulario_contacto -->
 

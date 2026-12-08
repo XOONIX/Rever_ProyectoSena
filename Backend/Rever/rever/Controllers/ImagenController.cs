@@ -8,7 +8,6 @@ using rever.Models;
 using rever.Repositories.Interfaces;
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace rever.Controllers
@@ -18,7 +17,6 @@ namespace rever.Controllers
     [Authorize (Roles = "1,2")]
     public class ImagenController : ControllerBase
     {
-        private static readonly string[] extensiones_permitidas = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
         private const long tamano_maximo_bytes = 10 * 1024 * 1024; // 10 MB
 
         private readonly IImagenRepository _imagen_repository;
@@ -46,25 +44,10 @@ namespace rever.Controllers
         {
             try
             {
-                if (archivo == null || archivo.Length == 0)
+                var validacion = ArchivoValidador.ValidarImagenEstandar(archivo, tamano_maximo_bytes);
+                if (!validacion.EsValido)
                 {
-                    return StatusCode(400, new { message = "Debes adjuntar un archivo de imagen válido." });
-                }
-
-                if (archivo.Length > tamano_maximo_bytes)
-                {
-                    return StatusCode(400, new { message = "La imagen supera el tamaño máximo permitido de 10 MB." });
-                }
-
-                var extension = Path.GetExtension(archivo.FileName ?? string.Empty).ToLowerInvariant();
-                var tipo_mime = (archivo.ContentType ?? string.Empty).ToLowerInvariant();
-                var es_imagen_valida =
-                    (!string.IsNullOrEmpty(extension) && extensiones_permitidas.Contains(extension)) ||
-                    (string.IsNullOrEmpty(extension) && tipo_mime.StartsWith("image/"));
-
-                if (!es_imagen_valida || (!string.IsNullOrEmpty(tipo_mime) && !tipo_mime.StartsWith("image/")))
-                {
-                    return StatusCode(400, new { message = "Formato no permitido. Usa imágenes JPG, PNG, WEBP, GIF o BMP." });
+                    return StatusCode(400, new { message = validacion.Error });
                 }
 
                 if (_blob_storage_service == null || !_blob_storage_service.EstaConfigurado())
@@ -75,9 +58,14 @@ namespace rever.Controllers
                     });
                 }
 
-                await using var stream = archivo.OpenReadStream();
-                var nombre_seguro = string.IsNullOrWhiteSpace(archivo.FileName) ? "imagen.png" : Path.GetFileName(archivo.FileName);
-                var url_generada = await _blob_storage_service.SubirImagenAsync(stream, nombre_seguro, archivo.ContentType);
+                await using var stream = archivo!.OpenReadStream();
+                var nombre_base = Path.GetFileName(archivo.FileName ?? string.Empty);
+                var nombre_seguro = string.IsNullOrWhiteSpace(nombre_base)
+                    ? $"imagen{validacion.ExtensionCanonica}"
+                    : string.IsNullOrEmpty(Path.GetExtension(nombre_base))
+                        ? $"{nombre_base}{validacion.ExtensionCanonica}"
+                        : nombre_base;
+                var url_generada = await _blob_storage_service.SubirImagenAsync(stream, nombre_seguro, validacion.ContentTypeCanonico);
 
                 if (string.IsNullOrWhiteSpace(url_generada))
                 {

@@ -9,7 +9,6 @@ using rever.Models;
 using rever.Repositories.Interfaces;
 using System;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 
@@ -20,8 +19,6 @@ namespace rever.Controllers
     [Authorize(Roles = "1,2")]
     public class DocumentoInmuebleController : ControllerBase
     {
-        private static readonly string[] extensiones_permitidas = [".pdf", ".jpg", ".jpeg", ".png", ".webp"];
-        private static readonly string[] mimes_permitidos = ["application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"];
         private const long tamano_maximo_bytes = 15 * 1024 * 1024; // 15 MB
 
         private readonly IDocumentoInmuebleRepository _documento_repository;
@@ -62,24 +59,10 @@ namespace rever.Controllers
                     return StatusCode(400, "400: El inmueble y el tipo de documento son obligatorios.");
                 }
 
-                if (archivo == null || archivo.Length == 0)
+                var validacion = ArchivoValidador.ValidarDocumentoEstandar(archivo, tamano_maximo_bytes);
+                if (!validacion.EsValido)
                 {
-                    return StatusCode(400, new { message = "Debes adjuntar un archivo válido (PDF o imagen)." });
-                }
-
-                if (archivo.Length > tamano_maximo_bytes)
-                {
-                    return StatusCode(400, new { message = "El documento supera el tamaño máximo permitido de 15 MB." });
-                }
-
-                var extension = Path.GetExtension(archivo.FileName ?? string.Empty).ToLowerInvariant();
-                var tipo_mime = (archivo.ContentType ?? string.Empty).Trim().ToLowerInvariant();
-                var extension_valida = !string.IsNullOrEmpty(extension) && extensiones_permitidas.Contains(extension);
-                var mime_valido = string.IsNullOrEmpty(tipo_mime) || mimes_permitidos.Contains(tipo_mime);
-
-                if (!extension_valida || !mime_valido)
-                {
-                    return StatusCode(400, new { message = "Formato no permitido. Usa archivos PDF, JPG, PNG o WEBP." });
+                    return StatusCode(400, new { message = validacion.Error });
                 }
 
                 var inmueble = await _inmueble_repository.GetInmuebleById(idInmueble);
@@ -112,8 +95,8 @@ namespace rever.Controllers
                     });
                 }
 
-                var nombre_original = string.IsNullOrWhiteSpace(archivo.FileName)
-                    ? $"documento{extension}"
+                var nombre_original = string.IsNullOrWhiteSpace(archivo!.FileName)
+                    ? $"documento{validacion.ExtensionCanonica}"
                     : Path.GetFileName(archivo.FileName);
                 if (nombre_original.Length > 150)
                 {
@@ -121,7 +104,7 @@ namespace rever.Controllers
                 }
 
                 await using var stream = archivo.OpenReadStream();
-                var blob_name = await _blob_storage_service.SubirDocumentoPrivadoAsync(stream, nombre_original, archivo.ContentType);
+                var blob_name = await _blob_storage_service.SubirDocumentoPrivadoAsync(stream, nombre_original, validacion.ContentTypeCanonico);
 
                 if (string.IsNullOrWhiteSpace(blob_name))
                 {

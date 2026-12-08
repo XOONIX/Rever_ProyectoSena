@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using rever.Dtos;
 using rever.Models;
 using rever.contexto;
 using rever.Repositories.Interfaces;
@@ -13,7 +15,7 @@ namespace rever.Repositories
 
         public ContactoRepository(DatabaseService context)
         {
-            this._context =context;
+            this._context = context;
         }
 
         public async Task<List<Contacto>> GetContacto()
@@ -26,6 +28,29 @@ namespace rever.Repositories
         {
             var data = await _context.Contacto.FirstOrDefaultAsync(x => x.IdContacto == id);
             return data;
+        }
+
+        public async Task<List<ContactoRespuestaDto>> GetContactosPorVendedorAsync(int id_vendedor)
+        {
+            return await _context.Contacto
+                .Where(c => c.IdVendedor == id_vendedor)
+                .Include(c => c.Comprador)
+                .Include(c => c.Inmueble)
+                .OrderByDescending(c => c.Fecha)
+                .Select(c => new ContactoRespuestaDto
+                {
+                    IdContacto = c.IdContacto,
+                    IdInmueble = c.IdInmueble,
+                    TituloInmueble = c.Inmueble != null ? c.Inmueble.Titulo : null,
+                    IdComprador = c.IdComprador,
+                    NombreComprador = c.Comprador != null ? c.Comprador.Nombre : null,
+                    CorreoComprador = c.Comprador != null ? c.Comprador.Correo : null,
+                    TelefonoComprador = c.Comprador != null ? c.Comprador.Telefono : null,
+                    IdVendedor = c.IdVendedor,
+                    Mensaje = c.Mensaje,
+                    Fecha = c.Fecha
+                })
+                .ToListAsync();
         }
 
         public async Task<bool> PostContacto(Contacto contacto)
@@ -48,7 +73,6 @@ namespace rever.Repositories
             exist.IdInmueble = contacto.IdInmueble;
             exist.Mensaje = contacto.Mensaje;
             exist.Fecha = contacto.Fecha;
-            _context.Contacto.Update(contacto);
             await _context.SaveChangesAsync();
             return true;
         }

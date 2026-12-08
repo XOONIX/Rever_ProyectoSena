@@ -45,7 +45,7 @@ namespace rever.Repositories
 
             exist.Url = imagen.Url;
             exist.IdInmueble = imagen.IdInmueble;
-            _context.Imagen.Update(imagen);
+            exist.Portada = imagen.Portada;
             await _context.SaveChangesAsync();
             return true;
         }

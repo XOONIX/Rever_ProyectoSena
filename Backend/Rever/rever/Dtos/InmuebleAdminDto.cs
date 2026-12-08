@@ -30,6 +30,7 @@ namespace rever.Dtos
         public string? Propietario { get; set; }
         public string? CorreoPropietario { get; set; }
         public string? TelefonoPropietario { get; set; }
+        public string? FotoPerfilPropietario { get; set; }
         public string? ImagenUrl { get; set; }
         public string? ObservacionRechazo { get; set; }
         public int DocumentosSubidos { get; set; }

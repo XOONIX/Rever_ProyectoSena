@@ -81,6 +81,7 @@ const estado = {
   email_usuario:  null,
   imagen_usuario: null,
   modo_navegacion: 'todos',
+  solo_favoritos: false,
   sidebar_abierto: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   mapa_ampliado: false,
   menu_usuario_abierto: false,
@@ -150,7 +151,10 @@ async function cargar_propiedades() {
   mostrar_esqueleto_propiedades(); 
 
   try {
-    const respuesta = await fetch(`${API_URL}/inmueble`);
+    const token = localStorage.getItem('token');
+    const respuesta = await fetch(`${API_URL}/inmueble`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
     if (!respuesta.ok) throw new Error('No se pudieron cargar las propiedades');
 
     const datos = await respuesta.json();
@@ -180,6 +184,7 @@ async function cargar_propiedades() {
         ciudad: item.ciudad,
         localidad: item.localidad,
         caracteristicas: caracts,
+        es_favorito: Boolean(item.esFavorito),
       };
     });
 
@@ -484,6 +489,7 @@ function animar_sacudir(elemento) {
 
 function cambiar_modo_navegacion(modo) {
   estado.modo_navegacion = modo === '' ? 'todos' : modo;
+  estado.solo_favoritos = false;
 
   document.querySelectorAll('[data-modo]').forEach(boton => {
     const modo_boton = boton.dataset.modo;
@@ -530,7 +536,30 @@ function cerrar_menu_movil() {
 }
 
 function mostrar_favoritos() {
-  mostrar_notificacion('Sección de favoritos (función en construcción)', 'info');
+  const usuario = obtener_usuario_actual();
+  if (!usuario) {
+    mostrar_notificacion('Inicia sesión como comprador para ver tus favoritos.', 'info');
+    return;
+  }
+
+  if (usuario.idRol === 2) {
+    mostrar_notificacion('La lista de favoritos está disponible para compradores.', 'info');
+    return;
+  }
+
+  estado.solo_favoritos = !estado.solo_favoritos;
+  const titulo = obtener_elemento('titulo_seccion');
+  const desc = obtener_elemento('descripcion_seccion');
+  if (titulo) {
+    titulo.textContent = estado.solo_favoritos ? 'Mis propiedades favoritas' : 'Descubre tu próximo hogar';
+  }
+  if (desc) {
+    desc.textContent = estado.solo_favoritos
+      ? 'Inmuebles que guardaste para revisar luego'
+      : 'Explora todas las propiedades disponibles';
+  }
+
+  renderizar_propiedades({ ajustar_mapa: true });
 }
 
 function es_vista_movil() {
@@ -593,8 +622,39 @@ function verificar_autenticacion() {
     estado.nombre_usuario = usuario.nombre;
     estado.email_usuario = usuario.correo;
     mostrar_opciones_autenticado();
+    void cargar_avatar_usuario_nav(usuario.idUsuario);
   } else {
     mostrar_opciones_no_autenticado();
+  }
+}
+
+async function cargar_avatar_usuario_nav(idUsuario) {
+  const avatarImg = obtener_elemento('avatar_imagen');
+  if (!avatarImg || !idUsuario) return;
+
+  const cacheUrl = localStorage.getItem('foto_perfil_url');
+  if (cacheUrl) {
+    avatarImg.src = cacheUrl;
+    avatarImg.onerror = () => { avatarImg.src = '../assets/iconos/usuario.svg'; };
+    return;
+  }
+
+  const token = localStorage.getItem('token');
+  if (!token) return;
+
+  try {
+    const resp = await fetch(`${API_URL}/Usuario/${idUsuario}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!resp.ok) return;
+    const usuario = await resp.json();
+    if (usuario.fotoPerfilUrl) {
+      localStorage.setItem('foto_perfil_url', usuario.fotoPerfilUrl);
+      avatarImg.src = usuario.fotoPerfilUrl;
+      avatarImg.onerror = () => { avatarImg.src = '../assets/iconos/usuario.svg'; };
+    }
+  } catch {
+    // Mantener icono por defecto si falla la consulta de avatar
   }
 }
 
@@ -624,24 +684,16 @@ function mostrar_opciones_no_autenticado() {
 
 function ir_a_perfil() {
   cerrar_menu_usuario();
-  
-  const usuario = obtener_usuario_actual();
-  if (usuario && usuario.idRol === 2) {
-    // Vendedor: redirigir a mis inmuebles
-    window.location.href = 'mis_inmuebles.html';
-  } else {
-    // Comprador u otro: redirigir a perfil normal
-    window.location.href = 'perfil.html';
-  }
+  window.location.href = 'perfil.html';
 }
 
 function ir_a_favoritos() {
   cerrar_menu_usuario();
-  mostrar_notificacion('Sección de favoritos (función en construcción)', 'info');
-}
-function ir_a_agendar() {
-  cerrar_menu_usuario();
-  mostrar_notificacion('Sección de agenda (función en construcción)', 'info');
+  if (!estado.solo_favoritos) {
+    mostrar_favoritos();
+  } else {
+    renderizar_propiedades({ ajustar_mapa: true });
+  }
 }
 
 function ir_a_publicaciones() {
@@ -690,6 +742,10 @@ function cerrar_sesion() {
   localStorage.removeItem('sesion_activa');
   localStorage.removeItem('token');
   localStorage.removeItem('usuario_actual');
+  localStorage.removeItem('foto_perfil_url');
+
+  const avatarImg = obtener_elemento('avatar_imagen');
+  if (avatarImg) avatarImg.src = '../assets/iconos/usuario.svg';
 
   estado.sesion_activa = false;
   estado.nombre_usuario = null;
@@ -916,6 +972,8 @@ function limpiar_filtros() {
 
 function obtener_propiedades_filtradas_base() {
   return estado.propiedades.filter(prop => {
+    if (estado.solo_favoritos && !prop.es_favorito) return false;
+
     /* Filtro de modo */
     if (estado.modo_navegacion !== 'todos' && prop.modo !== estado.modo_navegacion) return false;
 
@@ -1026,11 +1084,12 @@ function crear_html_tarjeta(prop) {
         <p class="precio_propiedad">${escapar_html(prop.precio_etiqueta)}</p>
         <button
           class="boton_favorito"
+          data-favorito="${prop.es_favorito ? 'true' : 'false'}"
           aria-label="Agregar a favoritos: ${titulo_seguro}"
           onclick="event.stopPropagation(); alternar_favorito(this, ${prop.id})"
         >
-          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          <svg width="20" height="20" fill="${prop.es_favorito ? '#C5A365' : 'none'}" stroke="${prop.es_favorito ? '#C5A365' : 'currentColor'}" stroke-width="2" viewBox="0 0 24 24">
+            <path style="fill:${prop.es_favorito ? '#C5A365' : 'none'};stroke:${prop.es_favorito ? '#C5A365' : 'currentColor'}" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
           </svg>
         </button>
       </div>
@@ -1112,15 +1171,53 @@ function renderizar_propiedades(opciones = {}) {
   actualizar_marcadores_mapa({ ajustar_vista: ajustar_mapa });
 }
 
-function alternar_favorito(boton, id_propiedad) {
+async function alternar_favorito(boton, id_propiedad) {
+  const usuario = obtener_usuario_actual();
+  const token = localStorage.getItem('token');
+
+  if (!usuario || !token) {
+    mostrar_notificacion('Inicia sesión para guardar propiedades en favoritos.', 'info');
+    return;
+  }
+
+  if (usuario.idRol === 2) {
+    mostrar_notificacion('Solo los compradores pueden guardar favoritos.', 'info');
+    return;
+  }
+
   const svg = boton.querySelector('path');
   if (!svg) return;
+
   const activo = boton.dataset.favorito === 'true';
-  boton.dataset.favorito = activo ? 'false' : 'true';
-  svg.style.fill = activo ? 'none' : '#C5A365';
-  svg.style.stroke = activo ? 'currentColor' : '#C5A365';
-  const mensaje = activo ? 'Removido de favoritos' : 'Guardado en favoritos';
-  mostrar_notificacion(mensaje, activo ? 'info' : 'exito');
+  const metodo = activo ? 'DELETE' : 'POST';
+
+  try {
+    const resp = await fetch(`${API_URL}/Favorito/${id_propiedad}`, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (!resp.ok && resp.status !== 409) {
+      throw new Error('No se pudo actualizar tus favoritos.');
+    }
+
+    const nuevoEstado = !activo;
+    boton.dataset.favorito = nuevoEstado ? 'true' : 'false';
+    svg.style.fill = nuevoEstado ? '#C5A365' : 'none';
+    svg.style.stroke = nuevoEstado ? '#C5A365' : 'currentColor';
+
+    const prop = estado.propiedades.find(p => p.id === id_propiedad);
+    if (prop) prop.es_favorito = nuevoEstado;
+
+    if (estado.solo_favoritos && !nuevoEstado) {
+      renderizar_propiedades({ ajustar_mapa: false });
+    }
+
+    mostrar_notificacion(nuevoEstado ? 'Guardado en favoritos' : 'Removido de favoritos', nuevoEstado ? 'exito' : 'info');
+  } catch (error) {
+    console.error(error);
+    mostrar_notificacion(error.message || 'Error al actualizar favoritos.', 'error');
+  }
 }
 
 function navegar_a_detalle(id_propiedad) {

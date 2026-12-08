@@ -44,7 +44,6 @@ namespace rever.Repositories
             }
 
             exist.Nombre = rol.Nombre;
-            _context.Rol.Update(rol);
             await _context.SaveChangesAsync();
             return true;
         }

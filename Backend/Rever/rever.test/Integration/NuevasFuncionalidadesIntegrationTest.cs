@@ -71,12 +71,12 @@ namespace rever.Tests.Integration
             var clienteAjeno = _factory.CrearClienteAutenticado(idUsuario: 502, rol: "3", correo: "otro502@rever.com");
 
             // Un tercero no puede cambiar la foto de otro usuario
-            using var formAjeno = CrearFormularioArchivo("avatar.png", "image/png", [137, 80, 78, 71]);
+            using var formAjeno = CrearFormularioArchivo("avatar.png", "image/png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
             var respAjeno = await clienteAjeno.PostAsync("/api/Usuario/501/foto", formAjeno, TestContext.Current.CancellationToken);
             respAjeno.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
             // El dueño sube su foto y se guarda en carpeta imagenperfil
-            using var formPropio = CrearFormularioArchivo("avatar.png", "image/png", [137, 80, 78, 71]);
+            using var formPropio = CrearFormularioArchivo("avatar.png", "image/png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
             var respSubida = await clientePropio.PostAsync("/api/Usuario/501/foto", formPropio, TestContext.Current.CancellationToken);
             respSubida.StatusCode.Should().Be(HttpStatusCode.OK);
 

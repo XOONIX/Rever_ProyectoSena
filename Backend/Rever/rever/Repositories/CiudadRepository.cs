@@ -45,7 +45,6 @@ namespace rever.Repositories
             }
 
             exist.Nombre = ciudad.Nombre;
-            _context.Ciudad.Update(ciudad);
             await _context.SaveChangesAsync();
             return true;
         }

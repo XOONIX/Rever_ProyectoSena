@@ -736,6 +736,42 @@ namespace rever.Tests.Controllers
             okResult.StatusCode.Should().Be(200);
         }
 
+        [Fact]
+        public async Task ListarMisInmuebles_UsuarioAutenticado_RetornaSusInmuebles()
+        {
+            var esperado = new List<InmuebleAdminDto>
+            {
+                new InmuebleAdminDto { IdInmueble = 10, Titulo = "Mi Casa", IdUsuario = 7 }
+            };
+
+            _repositoryMock
+                .Setup(r => r.GetListadoVendedorAsync(7))
+                .ReturnsAsync(esperado);
+
+            var result = await _sut.ListarMisInmuebles();
+
+            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+            okResult.Value.Should().BeEquivalentTo(esperado);
+        }
+
+        [Fact]
+        public async Task ActualizarInmueble_VendedorNoPuedeCambiarEstado()
+        {
+            var exist = ControllerTestHelper.CrearInmueble(7, 5);
+            exist.IdEstado = 1;
+            var editado = ControllerTestHelper.CrearInmueble(7, 5);
+            editado.IdEstado = 2;
+
+            _repositoryMock.Setup(r => r.GetInmuebleById(5)).ReturnsAsync(exist);
+            _repositoryMock.Setup(r => r.PutInmueble(It.IsAny<Inmueble>())).ReturnsAsync(true);
+
+            var result = await _sut.ActualizarInmueble(editado);
+
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(200);
+            _repositoryMock.Verify(r => r.PutInmueble(It.Is<Inmueble>(i => i.IdEstado == 1)), Times.Once);
+        }
+
         #endregion
     }
 }
