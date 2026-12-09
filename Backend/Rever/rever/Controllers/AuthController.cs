@@ -9,6 +9,8 @@ using rever.Repositories.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Google.Apis.Auth;
+
 
 namespace rever.Controllers
 {
@@ -266,6 +268,104 @@ namespace rever.Controllers
 
             return Redirect("/html/login.html?confirmed=true");
         }
+
+        public class GoogleLoginRequest
+{
+    public string Credential { get; set; } = string.Empty;
+    public int? IdRol { get; set; } // Opcional: si no llega, por defecto usará 2
+}
+
+[HttpPost("google")]
+public async Task<IActionResult> LoginConGoogle([FromBody] GoogleLoginRequest request)
+{
+    if (request == null || string.IsNullOrWhiteSpace(request.Credential))
+        return BadRequest("Token de Google requerido.");
+
+    GoogleJsonWebSignature.Payload payload;
+    try
+    {
+        var client_id_google = _configuration["Google:ClientId"];
+        var settings = new GoogleJsonWebSignature.ValidationSettings
+        {
+            Audience = new[] { client_id_google }
+        };
+
+        payload = await GoogleJsonWebSignature.ValidateAsync(request.Credential, settings);
+    }
+    catch (InvalidJwtException)
+    {
+        return Unauthorized("El token de Google no es válido.");
+    }
+
+    if (string.IsNullOrWhiteSpace(payload.Email))
+        return BadRequest("La cuenta de Google no proporcionó un correo electrónico.");
+
+    var correo = payload.Email.Trim();
+    var usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
+
+    if (usuario == null)
+    {
+        int rol_asignado = (request.IdRol == 2 || request.IdRol == 3) ? request.IdRol.Value : 2;
+        string clave_aleatoria = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+
+        var nuevo_usuario = new Usuario
+        {
+            Nombre = !string.IsNullOrWhiteSpace(payload.Name) ? payload.Name : correo.Split('@')[0],
+            Correo = correo,
+            Telefono = string.Empty,
+            Contraseña = BCrypt.Net.BCrypt.HashPassword(clave_aleatoria),
+            IdRol = rol_asignado,
+            Confirmado = true,
+            Activo = true,
+            FotoPerfilUrl = payload.Picture
+        };
+
+        var guardado = await _usuario_repository.PostUsuario(nuevo_usuario);
+        if (!guardado)
+            return StatusCode(500, "Error interno al registrar el usuario de Google.");
+
+        // Volvemos a consultar con rol para asegurar que usuario.Rol venga poblado igual que en Login
+        usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
+        if (usuario == null)
+            return StatusCode(500, "No se pudo cargar el usuario recién creado.");
+    }
+
+    if (!usuario.Confirmado)
+        return Unauthorized("Debes confirmar tu cuenta desde el correo que te enviamos antes de iniciar sesión.");
+
+    if (!usuario.Activo)
+        return Unauthorized("Tu cuenta se encuentra desactivada. Contacta al administrador.");
+
+    var claims = new List<Claim>
+    {
+        new Claim(ClaimTypes.NameIdentifier, usuario.IdUsuario.ToString()),
+        new Claim(ClaimTypes.Name, usuario.Correo),
+        new Claim(ClaimTypes.Role, usuario.Rol?.IdRol.ToString() ?? usuario.IdRol.ToString()),
+        new Claim("nombre", usuario.Nombre ?? payload.Name ?? correo)
+    };
+
+    var key_bytes = System.Text.Encoding.UTF8.GetBytes(
+        _configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured."));
+    var secret_key = new SymmetricSecurityKey(key_bytes);
+    var signing_credentials = new SigningCredentials(secret_key, SecurityAlgorithms.HmacSha256);
+
+    var token_options = new JwtSecurityToken(
+        issuer: _configuration["Jwt:Issuer"],
+        audience: _configuration["Jwt:Audience"],
+        claims: claims,
+        expires: DateTime.UtcNow.AddMinutes(Convert.ToDouble(_configuration["Jwt:DurationInMinutes"] ?? "60")),
+        signingCredentials: signing_credentials
+    );
+
+    var token_string = new JwtSecurityTokenHandler().WriteToken(token_options);
+
+    return Ok(new
+    {
+        Token = token_string,
+        Expiration = token_options.ValidTo,
+        FotoPerfilUrl = usuario.FotoPerfilUrl ?? payload.Picture
+    });
+}
 
         [HttpPost("ForgotPassword")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
