@@ -770,5 +770,98 @@ namespace rever.Tests.Controllers
         }
 
         #endregion
+
+        #region Pruebas de Google Auth
+
+        [Fact]
+        public void GoogleConfig_ConClientIdConfigurado_RetornaHabilitadoTrue()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            googleMock.Setup(g => g.ObtenerClientId()).Returns("client-123.apps.googleusercontent.com");
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = sut.GoogleConfig();
+
+            var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+            ok.Value.Should().BeEquivalentTo(new { clientId = "client-123.apps.googleusercontent.com", habilitado = true });
+        }
+
+        [Fact]
+        public async Task Google_SinCredencial_RetornaBadRequest()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = await sut.Google(new GoogleAuthDto());
+
+            result.Should().BeOfType<BadRequestObjectResult>();
+        }
+
+        [Fact]
+        public async Task Google_RolAdministradorNoPermitido_RetornaBadRequest()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = await sut.Google(new GoogleAuthDto { AccessToken = "tok", IdRol = 1 });
+
+            result.Should().BeOfType<BadRequestObjectResult>();
+        }
+
+        [Fact]
+        public async Task Google_UsuarioNuevo_CreaUsuarioConfirmadoYRetornaJwtConRolSolicitado()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            googleMock.Setup(g => g.ValidarAsync(null, "tok-valido"))
+                      .ReturnsAsync(new GoogleUserInfo("nuevo.google@test.com", true, "Nuevo Google", "https://foto.test/a.jpg", "sub-1"));
+
+            Usuario? usuarioCreado = null;
+            _usuarioRepositoryMock.SetupSequence(r => r.GetByEmailWithRolAsync("nuevo.google@test.com"))
+                                  .ReturnsAsync((Usuario?)null)
+                                  .ReturnsAsync(() => usuarioCreado);
+            _usuarioRepositoryMock.Setup(r => r.PostUsuario(It.IsAny<Usuario>()))
+                                  .Callback<Usuario>(u => { u.IdUsuario = 42; usuarioCreado = u; })
+                                  .ReturnsAsync(true);
+
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = await sut.Google(new GoogleAuthDto { AccessToken = "tok-valido", IdRol = 2 });
+
+            result.Should().BeOfType<OkObjectResult>();
+            usuarioCreado.Should().NotBeNull();
+            usuarioCreado!.Confirmado.Should().BeTrue();
+            usuarioCreado.Activo.Should().BeTrue();
+            usuarioCreado.IdRol.Should().Be(2);
+            usuarioCreado.FotoPerfilUrl.Should().Be("https://foto.test/a.jpg");
+        }
+
+        [Fact]
+        public async Task Google_UsuarioInactivo_RetornaUnauthorized()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            googleMock.Setup(g => g.ValidarAsync(null, "tok-valido"))
+                      .ReturnsAsync(new GoogleUserInfo("inactivo.google@test.com", true, "Inactivo", null, "sub-2"));
+
+            _usuarioRepositoryMock.Setup(r => r.GetByEmailWithRolAsync("inactivo.google@test.com"))
+                                  .ReturnsAsync(new Usuario
+                                  {
+                                      IdUsuario = 10,
+                                      Nombre = "Inactivo",
+                                      Correo = "inactivo.google@test.com",
+                                      Contraseña = "hash",
+                                      Telefono = "3000000000",
+                                      IdRol = 3,
+                                      Confirmado = true,
+                                      Activo = false
+                                  });
+
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = await sut.Google(new GoogleAuthDto { AccessToken = "tok-valido" });
+
+            result.Should().BeOfType<UnauthorizedObjectResult>();
+        }
+
+        #endregion
     }
 }

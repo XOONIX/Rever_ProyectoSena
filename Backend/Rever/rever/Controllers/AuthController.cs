@@ -21,17 +21,20 @@ namespace rever.Controllers
         private readonly IUsuarioRepository _usuario_repository;
         private readonly IEmailService _email_service;
         private readonly ILogger<AuthController>? _logger;
+        private readonly IGoogleTokenValidator? _google_token_validator;
 
         public AuthController(
             IConfiguration configuration,
             IUsuarioRepository usuario_repository,
             IEmailService email_service,
-            ILogger<AuthController>? logger = null)
+            ILogger<AuthController>? logger = null,
+            IGoogleTokenValidator? google_token_validator = null)
         {
             _configuration = configuration;
             _usuario_repository = usuario_repository;
             _email_service = email_service;
             _logger = logger;
+            _google_token_validator = google_token_validator;
         }
 
         private static bool es_url_local(string url) =>
@@ -96,6 +99,39 @@ namespace rever.Controllers
             return $"{obtener_base_url_backend()}/html";
         }
 
+        private object generar_respuesta_jwt(Usuario usuario)
+        {
+            var id_rol = (usuario.Rol?.IdRol ?? usuario.IdRol).ToString();
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, usuario.IdUsuario.ToString()),
+                new Claim(ClaimTypes.Name, usuario.Correo),
+                new Claim(ClaimTypes.Role, id_rol),
+                new Claim("nombre", usuario.Nombre),
+            };
+
+            var key_bytes = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured."));
+            var secret_key = new SymmetricSecurityKey(key_bytes);
+            var signing_credentials = new SigningCredentials(secret_key, SecurityAlgorithms.HmacSha256);
+
+            var token_options = new JwtSecurityToken(
+                issuer: _configuration["Jwt:Issuer"],
+                audience: _configuration["Jwt:Audience"],
+                claims: claims,
+                expires: DateTime.UtcNow.AddMinutes(Convert.ToDouble(_configuration["Jwt:DurationInMinutes"] ?? "60")),
+                signingCredentials: signing_credentials
+            );
+
+            var token_string = new JwtSecurityTokenHandler().WriteToken(token_options);
+
+            return new
+            {
+                Token = token_string,
+                Expiration = token_options.ValidTo,
+                FotoPerfilUrl = usuario.FotoPerfilUrl,
+            };
+        }
+
         [HttpPost("Login")]
         public async Task<IActionResult> Login([FromBody] Login login)
         {
@@ -127,35 +163,118 @@ namespace rever.Controllers
                 return Unauthorized("Contraseña incorrecta. Verifica tus datos o recupera tu acceso.");
             }
 
-            // Configurar Claims 
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, usuario.IdUsuario.ToString()),
-                new Claim(ClaimTypes.Name, usuario.Correo),
-                new Claim(ClaimTypes.Role, usuario.Rol?.IdRol.ToString() ?? "0"),
-                new Claim("nombre", usuario.Nombre),
-            };
+            return Ok(generar_respuesta_jwt(usuario));
+        }
 
-            var key_bytes = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured."));
-            var secret_key = new SymmetricSecurityKey(key_bytes);
-            var signing_credentials = new SigningCredentials(secret_key, SecurityAlgorithms.HmacSha256);
-
-            var token_options = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(Convert.ToDouble(_configuration["Jwt:DurationInMinutes"] ?? "60")),
-                signingCredentials: signing_credentials
-            );
-
-            var token_string = new JwtSecurityTokenHandler().WriteToken(token_options);
+        [HttpGet("GoogleConfig")]
+        public IActionResult GoogleConfig()
+        {
+            var client_id = _google_token_validator?.ObtenerClientId()
+                            ?? (_configuration["Google:ClientId"] ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID") ?? string.Empty).Trim();
 
             return Ok(new
             {
-                Token = token_string,
-                Expiration = token_options.ValidTo,
-                FotoPerfilUrl = usuario.FotoPerfilUrl,
+                clientId = client_id,
+                habilitado = !string.IsNullOrWhiteSpace(client_id)
             });
+        }
+
+        [HttpPost("Google")]
+        public async Task<IActionResult> Google([FromBody] GoogleAuthDto dto)
+        {
+            if (dto == null || (string.IsNullOrWhiteSpace(dto.IdToken) && string.IsNullOrWhiteSpace(dto.AccessToken)))
+            {
+                return BadRequest("No se recibió la credencial de Google.");
+            }
+
+            if (dto.IdRol.HasValue && dto.IdRol.Value != 2 && dto.IdRol.Value != 3)
+            {
+                return BadRequest("Solo se permite el registro con rol de Comprador o Vendedor.");
+            }
+
+            if (_google_token_validator == null)
+            {
+                return StatusCode(503, "El acceso con Google no está configurado en el servidor.");
+            }
+
+            GoogleUserInfo? info;
+            try
+            {
+                info = await _google_token_validator.ValidarAsync(dto.IdToken, dto.AccessToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return StatusCode(503, ex.Message);
+            }
+
+            if (info == null || string.IsNullOrWhiteSpace(info.Email) || !info.EmailVerified)
+            {
+                return Unauthorized("No se pudo verificar tu cuenta de Google. Intenta nuevamente.");
+            }
+
+            var correo = info.Email.Trim();
+            var usuario = await _usuario_repository.GetByEmailWithRolAsync(correo);
+
+            if (usuario == null)
+            {
+                var nombre_crudo = string.IsNullOrWhiteSpace(info.Nombre) ? correo.Split('@')[0] : info.Nombre.Trim();
+                var nombre = nombre_crudo.Length > 100 ? nombre_crudo[..100] : nombre_crudo;
+                var telefono_crudo = string.IsNullOrWhiteSpace(dto.Telefono) ? "Pendiente" : dto.Telefono.Trim();
+                var telefono = telefono_crudo.Length > 20 ? telefono_crudo[..20] : telefono_crudo;
+                var foto_url = !string.IsNullOrWhiteSpace(info.FotoUrl) && info.FotoUrl.Length <= 500
+                    ? info.FotoUrl
+                    : null;
+
+                var nuevo_usuario = new Usuario
+                {
+                    Nombre = nombre,
+                    Correo = correo,
+                    Contraseña = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N") + "Aa1*"),
+                    Telefono = telefono,
+                    IdRol = dto.IdRol ?? 3,
+                    Confirmado = true,
+                    Activo = true,
+                    FotoPerfilUrl = foto_url
+                };
+
+                var guardado = await _usuario_repository.PostUsuario(nuevo_usuario);
+                if (!guardado)
+                {
+                    return StatusCode(500, "Error interno al crear el usuario con Google.");
+                }
+
+                usuario = await _usuario_repository.GetByEmailWithRolAsync(correo) ?? nuevo_usuario;
+            }
+            else
+            {
+                if (!usuario.Activo)
+                {
+                    return Unauthorized("Tu cuenta se encuentra desactivada. Contacta al administrador.");
+                }
+
+                bool requiere_actualizacion = false;
+                if (!usuario.Confirmado)
+                {
+                    usuario.Confirmado = true;
+                    usuario.TokenConfirmacion = null;
+                    requiere_actualizacion = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(usuario.FotoPerfilUrl) &&
+                    !string.IsNullOrWhiteSpace(info.FotoUrl) &&
+                    info.FotoUrl.Length <= 500)
+                {
+                    usuario.FotoPerfilUrl = info.FotoUrl;
+                    requiere_actualizacion = true;
+                }
+
+                if (requiere_actualizacion)
+                {
+                    await _usuario_repository.PutUsuario(usuario);
+                }
+            }
+
+            return Ok(generar_respuesta_jwt(usuario));
         }
 
         [HttpPost("Register")]

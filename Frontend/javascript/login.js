@@ -564,19 +564,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-function mostrar_inicio_sesion_gmail() {
-    const mensaje = 'Inicio de sesión con Google (función en construcción).';
-    if (obtenerRecup('alerta_login_general')) {
-        mostrar_alerta_login(mensaje, 'info');
-        return;
-    }
-    if (typeof mostrar_alerta_registro === 'function' && document.getElementById('alerta_registro_general')) {
-        mostrar_alerta_registro(mensaje, 'info');
-        return;
-    }
-    if (typeof mostrar_notificacion === 'function') {
-        mostrar_notificacion(mensaje, 'info');
-    }
+if (typeof globalThis.mostrar_inicio_sesion_gmail !== 'function') {
+    globalThis.mostrar_inicio_sesion_gmail = function () {
+        const mensaje = 'Cargando acceso con Google...';
+        if (obtenerRecup('alerta_login_general')) {
+            mostrar_alerta_login(mensaje, 'info');
+            return;
+        }
+        if (typeof mostrar_alerta_registro === 'function' && document.getElementById('alerta_registro_general')) {
+            mostrar_alerta_registro(mensaje, 'info');
+            return;
+        }
+        if (typeof mostrar_notificacion === 'function') {
+            mostrar_notificacion(mensaje, 'info');
+        }
+    };
 }
 
 function mostrar_olvidaste_contrasena() {

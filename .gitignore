@@ -12,3 +12,10 @@ TestResults/
 **/TestResults/
 .sonarqube/
 
+# Despliegue y configuraciones locales
+publish/
+deploy.zip
+*.publishsettings
+.env
+appsettings.*.local.json
+

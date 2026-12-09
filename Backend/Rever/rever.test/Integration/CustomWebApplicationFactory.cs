@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
@@ -31,6 +32,24 @@ namespace rever.Tests.Integration
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+
+            builder.UseSetting("Jwt:Key", TestJwtKey);
+            builder.UseSetting("Jwt:Issuer", TestIssuer);
+            builder.UseSetting("Jwt:Audience", TestAudience);
+            builder.UseSetting("ConnectionStrings:SQLConnectionStrings", "Server=(localdb)\\mssqllocaldb;Database=ReverTest;Trusted_Connection=True;");
+            builder.UseSetting("Google:ClientId", "test-google-client.apps.googleusercontent.com");
+
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Jwt:Key"] = TestJwtKey,
+                    ["Jwt:Issuer"] = TestIssuer,
+                    ["Jwt:Audience"] = TestAudience,
+                    ["ConnectionStrings:SQLConnectionStrings"] = "Server=(localdb)\\mssqllocaldb;Database=ReverTest;Trusted_Connection=True;",
+                    ["Google:ClientId"] = "test-google-client.apps.googleusercontent.com"
+                });
+            });
 
             builder.ConfigureServices(services =>
             {
@@ -93,6 +112,34 @@ namespace rever.Tests.Integration
                         .Returns(Task.CompletedTask);
 
                 services.AddSingleton(mockBlob.Object);
+
+                // Mockear IGoogleTokenValidator para evitar llamadas reales a Google en tests
+                var googleValidatorDescriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(IGoogleTokenValidator));
+                if (googleValidatorDescriptor != null)
+                {
+                    services.Remove(googleValidatorDescriptor);
+                }
+
+                var mockGoogle = new Mock<IGoogleTokenValidator>();
+                mockGoogle.Setup(g => g.ObtenerClientId())
+                          .Returns("test-google-client.apps.googleusercontent.com");
+                mockGoogle.Setup(g => g.ValidarAsync(It.IsAny<string?>(), It.IsAny<string?>()))
+                          .ReturnsAsync((string? idToken, string? accessToken) =>
+                          {
+                              if (accessToken == "valid-google-token" || idToken == "valid-google-id-token")
+                              {
+                                  return new GoogleUserInfo(
+                                      Email: "google.integration@rever.com",
+                                      EmailVerified: true,
+                                      Nombre: "Usuario Google",
+                                      FotoUrl: "https://lh3.googleusercontent.com/test-avatar",
+                                      Subject: "google-sub-123");
+                              }
+                              return null;
+                          });
+
+                services.AddSingleton(mockGoogle.Object);
             });
         }
 
