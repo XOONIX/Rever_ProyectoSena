@@ -14,8 +14,9 @@ namespace rever
     {
         public static IServiceCollection AddExternal(this IServiceCollection services, IConfiguration configuration)
         {
-            String connection_string = "";
-            connection_string = configuration["ConnectionStrings:SQLConnectionStrings"] ?? string.Empty;
+            string connection_string = configuration.GetConnectionString("SQLConnectionStrings")
+                                       ?? Environment.GetEnvironmentVariable("SQL_CONNECTION_STRING")
+                                       ?? string.Empty;
 
             services.AddDbContext<DatabaseService>(options =>
                 options.UseSqlServer(connection_string, sql_options =>
@@ -41,6 +42,7 @@ namespace rever
             services.AddScoped<IDocumentoInmuebleRepository, DocumentoInmuebleRepository>();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IBlobStorageService, BlobStorageService>();
+            services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
             services.AddHttpClient();
 
             return services;

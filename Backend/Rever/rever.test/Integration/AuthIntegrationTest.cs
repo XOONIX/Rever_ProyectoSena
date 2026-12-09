@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using rever.Dtos;
 using rever.Models;
 using Xunit;
 
@@ -110,6 +111,35 @@ namespace rever.Tests.Integration
             var jsonBody = await loginResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: TestContext.Current.CancellationToken);
             jsonBody.TryGetProperty("token", out var tokenProp).Should().BeTrue();
             tokenProp.GetString().Should().NotBeNullOrWhiteSpace();
+        }
+
+        [Fact]
+        public async Task GoogleAuth_ConfigYAutoRegistroYLogin_RetornaJwtValido()
+        {
+            var client = _factory.CreateClient();
+
+            await _factory.EjecutarEnContextoAsync(async context =>
+            {
+                if (!await context.Rol.AnyAsync(r => r.IdRol == 3))
+                {
+                    context.Rol.Add(new Rol { IdRol = 3, Nombre = "Comprador" });
+                    await context.SaveChangesAsync();
+                }
+            });
+
+            var configResp = await client.GetAsync("/api/Auth/GoogleConfig", TestContext.Current.CancellationToken);
+            configResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var configJson = await configResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: TestContext.Current.CancellationToken);
+            configJson.GetProperty("habilitado").GetBoolean().Should().BeTrue();
+
+            var googleResp = await client.PostAsJsonAsync(
+                "/api/Auth/Google",
+                new GoogleAuthDto { AccessToken = "valid-google-token", IdRol = 3 },
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            googleResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var googleJson = await googleResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: TestContext.Current.CancellationToken);
+            googleJson.GetProperty("token").GetString().Should().NotBeNullOrWhiteSpace();
         }
     }
 }

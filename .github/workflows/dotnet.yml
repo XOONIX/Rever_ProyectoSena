@@ -36,3 +36,37 @@ jobs:
         with:
           name: reporte-cobertura
           path: '**/TestResults/**/coverage.cobertura.xml'
+
+  publish:
+    name: Empaquetar y Desplegar en Azure
+    needs: test
+    runs-on: ubuntu-latest
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar SDK de .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publicar Backend y Frontend para Azure
+        run: dotnet publish Backend/Rever/rever/rever.csproj -c Release -o ./publish
+
+      - name: Subir paquete listo para Azure
+        uses: actions/upload-artifact@v4
+        with:
+          name: rever-azure-package
+          path: ./publish
+
+      - name: Desplegar en Azure App Service
+        if: vars.AZURE_WEBAPP_NAME != '' && env.AZURE_PUBLISH_PROFILE != ''
+        env:
+          AZURE_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish
