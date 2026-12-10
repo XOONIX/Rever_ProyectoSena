@@ -1,0 +1,25 @@
+**/.git
+**/.github
+**/.vs
+**/.vscode
+**/.devcontainer
+**/.sonarlint
+**/.sonarqube
+**/bin
+**/obj
+**/TestResults
+**/coverage
+**/*.user
+**/appsettings.*.local.json
+**/.env
+*.publishsettings
+publish/
+deploy.zip
+warnings.txt
+Documentacion/
+Backend/Sprint 1/
+Backend/Rever/rever.test/
+Backend/Rever/reverinmobiliaria.test/
+Backend/Rever/rever/.postman/
+Backend/Rever/rever/postman/
+Backend/Rever/rever/rever.http
