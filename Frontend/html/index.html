@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rever Inmobiliaria</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="../css/home.css" />
+  <!-- Cargar estilos y JS de Leaflet en el <head> -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="anonymous" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin="anonymous"></script>
+</head>
+
+<body>
+
+  <!-- Contenedor de notificaciones -->
+  <div id="contenedor_notificaciones" class="contenedor_notificaciones"></div>
+
+
+
+
+  <!-- ═══════════════════════════════════════════
+       PANEL PRINCIPAL (DASHBOARD)
+  ═══════════════════════════════════════════ -->
+  <div id="panel_principal" class="panel_principal">
+
+    <!-- ── Barra de Navegación Superior ── -->
+    <header class="barra_navegacion" role="banner">
+      <div class="contenedor_nav">
+
+        <!-- Logo -->
+        <div class="contenedor_logo">
+          <button class="boton_logo" onclick="cambiar_modo_navegacion('')" aria-label="Ir al inicio">
+            <div class="caja_logo" aria-hidden="true">
+              <img src="../assets/logo.png" alt="Logo Rever" />
+            </div>
+            <div class="texto_logo">
+              <span class="nombre_marca">REVER</span>
+              <span class="subtitulo_marca">INMOBILIARIA</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Centro de navegación - Filtros -->
+        <div class="centro_navegacion">
+          <nav class="nav_principal" aria-label="Navegación principal">
+            <!-- Inicio -->
+            <div class="item_nav" data-menu="inicio">
+              <button class="boton_nav activo" data-modo="" onclick="cambiar_modo_navegacion('')">
+                Inicio
+              </button>
+            </div>
+
+            <!-- Arriendo -->
+            <div class="item_nav" data-menu="arriendo">
+              <button class="boton_nav" data-modo="arriendo" onclick="cambiar_modo_navegacion('arriendo')">
+                Arriendo
+              </button>
+            </div>
+
+            <!-- Compra -->
+            <div class="item_nav" data-menu="compra">
+              <button class="boton_nav" data-modo="compra" onclick="cambiar_modo_navegacion('compra')">
+                Compra
+              </button>
+            </div>
+          </nav>
+        </div>
+
+        <!-- Íconos de acción -->
+        <div class="iconos_accion" role="toolbar" aria-label="Acciones rápidas">
+          <button class="boton_icono_nav" aria-label="Favoritos" onclick="mostrar_favoritos()">
+            <img src="../assets/iconos/icono_corazon.svg" alt="" width="20" height="20" />
+          </button>
+          <button class="boton_icono_nav" aria-label="Mapa" onclick="mostrar_mapa()">
+            <img src="../assets/iconos/icono_mapa.svg" alt="" width="20" height="20" />
+          </button>
+
+          <!-- Menú desplegable de usuario -->
+          <div class="contenedor_menu_usuario">
+            <button id="boton_menu_usuario" class="boton_avatar_usuario" onclick="alternar_menu_usuario()" aria-label="Menú de usuario"
+              aria-expanded="false">
+              <img id="avatar_imagen"
+                src="../assets/iconos/usuario.svg"
+                alt="Avatar de usuario" class="imagen_avatar" />
+              <span id="texto_acceso_usuario" class="texto_acceso_usuario oculto">Ingresar</span>
+            </button>
+
+            <!-- Menú desplegable -->
+            <div id="menu_usuario" class="menu_usuario menu_usuario--oculto" role="menu">
+              <!-- Opciones para usuario autenticado -->
+              <div id="opciones_autenticado" class="opciones_menu">
+                <button class="opcion_menu" onclick="ir_a_perfil()">
+                  <img src="../assets/iconos/usuario.svg" alt="" class="icono_opcion" />
+                  <span>Mi Perfil</span>
+                </button>
+                <button class="opcion_menu" onclick="ir_a_favoritos()">
+                  <img src="../assets/iconos/icono_corazon.svg" alt="" class="icono_opcion" />
+                  <span>Mis Favoritos</span>
+                </button>
+                <!-- SE AÑADIÓ EL ID AQUÍ -->
+                <button id="btn_mis_inmuebles" class="opcion_menu" onclick="ir_a_publicaciones()">
+                  <img src="../assets/iconos/edificio.svg" alt="" class="icono_opcion" />
+                  <span>Mis Inmuebles</span>
+                </button>
+
+                <div class="separador_menu"></div>
+                <button class="opcion_menu opcion_menu--cerrar_sesion" onclick="cerrar_sesion()">
+                  <img src="../assets/iconos/salir.svg" alt="" class="icono_opcion" />
+                  <span>Cerrar Sesión</span>
+                </button>
+              </div>
+
+              <!-- Opciones para usuario no autenticado -->
+              <div id="opciones_no_autenticado" class="opciones_menu oculto">
+                <button class="opcion_menu" onclick="ir_a_login()">
+                  <img src="../assets/iconos/icono_iniciar_sesion_usuario.svg" alt="" class="icono_opcion" />
+                  <span>Iniciar Sesión</span>
+                </button>
+                <button class="opcion_menu" onclick="ir_a_registro()">
+                  <img src="../assets/iconos/icono_registrar_usuario.svg" alt="" class="icono_opcion" />
+                  <span>Registrarse</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <!-- /barra_navegacion -->
+
+
+    <!-- ── Área de contenido 3 columnas ── -->
+    <div class="area_contenido">
+
+      <!-- Backdrop móvil para el panel de filtros -->
+      <div id="backdrop_filtros" class="backdrop_filtros oculto" onclick="cerrar_panel_filtros()" aria-hidden="true"></div>
+
+      <!-- ── Panel de Filtros (izquierda) ── -->
+      <aside id="barra_filtros" class="barra_filtros" aria-label="Panel de filtros">
+        <div class="contenido_filtros">
+
+          <!-- Encabezado filtros -->
+          <div class="encabezado_filtros">
+            <button type="button" id="boton_toggle_filtros_flotante" class="boton_toggle_filtros_encabezado"
+              onclick="alternar_panel_filtros()" aria-label="Mostrar/Ocultar filtros" aria-expanded="true">
+              <svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="1" y1="1" x2="19" y2="1" />
+                <line x1="1" y1="7" x2="19" y2="7" />
+                <line x1="1" y1="13" x2="19" y2="13" />
+              </svg>
+              <span>Filtros</span>
+            </button>
+
+            <div class="acciones_encabezado_filtros">
+              <button type="button" id="boton_limpiar" class="boton_limpiar oculto" onclick="limpiar_filtros()"
+                aria-label="Limpiar todos los filtros">
+                <img src="../assets/iconos/icono_cerrar.svg" alt="" width="12" height="12" aria-hidden="true" />
+                Limpiar
+              </button>
+              <button type="button" id="boton_cerrar_filtros_movil" class="boton_cerrar_filtros_movil"
+                onclick="cerrar_panel_filtros()" aria-label="Cerrar panel de filtros">
+                <img src="../assets/iconos/icono_cerrar.svg" alt="" width="16" height="16" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+        <!-- TIPO DE INMUEBLE -->
+        <fieldset class="seccion_filtro">
+          <legend class="titulo_filtro">Tipo de Inmueble</legend>
+          <div id="lista_checkboxes_tipos" class="lista_checkboxes" role="group">
+            <!-- Se inyectan dinámicamente de la base de datos -->
+          </div>
+        </fieldset>
+
+        <!-- UBICACIÓN -->
+        <div class="seccion_filtro">
+          <label for="filtro_ciudad" class="titulo_filtro">Ubicación</label>
+          <div class="campo_formulario__control campo_formulario__control--select">
+            <select id="filtro_ciudad" class="campo_formulario__select" onchange="manejar_cambio_filtro_ciudad()">
+              <option value="">Todas las ciudades</option>
+            </select>
+          </div>
+          <div id="contenedor_filtro_localidad" class="campo_formulario__control campo_formulario__control--select oculto" style="margin-top:.5rem">
+          <label for="filtro_localidad" class="titulo_filtro">Localidad</label>
+            <select id="filtro_localidad" class="campo_formulario__select" onchange="manejar_cambio_filtro_localidad()">
+            <!-- tus opciones -->
+        </select>
+    </div>
+</div>
+
+        <!-- FILTRO SUPERFICIE / ÁREA (M2) -->
+        <div class="seccion_filtro">
+          <div class="cabecera_filtro_rango">
+            <h3 id="titulo_superficie" class="titulo_filtro">Superficie</h3>
+            <span id="valor_area_texto" class="valor_rango_texto">Hasta 1.000 m²</span>
+          </div>
+
+          <div class="contenedor_rango">
+            <input type="range" id="filtro_area" class="campo_formulario__rango" min="20" max="600" step="10"
+              value="600" oninput="actualizar_filtro_area(this.value)" aria-labelledby="titulo_superficie">
+            <div class="etiquetas_rango">
+              <span>20 m²</span>
+              <span>600 m²</span>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- HABITACIONES -->
+        <div class="seccion_filtro">
+          <h3 class="titulo_filtro">Habitaciones</h3>
+          <div class="grupo_pastillas" role="group" aria-label="Número de habitaciones">
+            <button class="pastilla" data-grupo="habitaciones" data-valor="1"
+              onclick="seleccionar_pastilla(this)">1</button>
+            <button class="pastilla" data-grupo="habitaciones" data-valor="2"
+              onclick="seleccionar_pastilla(this)">2</button>
+            <button class="pastilla" data-grupo="habitaciones" data-valor="3"
+              onclick="seleccionar_pastilla(this)">3</button>
+            <button class="pastilla" data-grupo="habitaciones" data-valor="4+"
+              onclick="seleccionar_pastilla(this)">4+</button>
+          </div>
+        </div>
+
+        <!-- BAÑOS -->
+        <div class="seccion_filtro">
+          <h3 class="titulo_filtro">Baños</h3>
+          <div class="grupo_pastillas" role="group" aria-label="Número de baños">
+            <button class="pastilla" data-grupo="banos" data-valor="1" onclick="seleccionar_pastilla(this)">1</button>
+            <button class="pastilla" data-grupo="banos" data-valor="2" onclick="seleccionar_pastilla(this)">2</button>
+            <button class="pastilla" data-grupo="banos" data-valor="3" onclick="seleccionar_pastilla(this)">3</button>
+            <button class="pastilla" data-grupo="banos" data-valor="4+" onclick="seleccionar_pastilla(this)">4+</button>
+          </div>
+        </div>
+
+        <!-- PISOS -->
+        <div class="seccion_filtro">
+          <h3 class="titulo_filtro">Pisos</h3>
+          <div class="grupo_pastillas" data-grupo="pisos">
+            <button type="button" class="pastilla" data-grupo="pisos" data-valor="1"
+              onclick="seleccionar_pastilla(this)">1</button>
+            <button type="button" class="pastilla" data-grupo="pisos" data-valor="2"
+              onclick="seleccionar_pastilla(this)">2</button>
+            <button type="button" class="pastilla" data-grupo="pisos" data-valor="3"
+              onclick="seleccionar_pastilla(this)">3</button>
+            <button type="button" class="pastilla" data-grupo="pisos" data-valor="4+"
+              onclick="seleccionar_pastilla(this)">4+</button>
+          </div>
+        </div>
+
+        <!-- CARACTERÍSTICAS (menú desplegable) -->
+        <div class="seccion_filtro desplegable_caracteristicas" id="desplegable_caracteristicas">
+          <button type="button" id="boton_desplegable_caracteristicas" class="boton_desplegable"
+            aria-expanded="false" aria-controls="panel_caracteristicas"
+            onclick="alternar_desplegable_caracteristicas()">
+            <span class="titulo_filtro">Características</span>
+            <span id="contador_caracteristicas" class="contador_desplegable" hidden>0</span>
+            <svg class="flecha_desplegable" width="12" height="8" viewBox="0 0 12 8" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 1.5 6 6.5 11 1.5" />
+            </svg>
+          </button>
+
+          <div id="panel_caracteristicas" class="panel_desplegable" hidden>
+            <input type="search" id="buscador_caracteristicas" class="buscador_desplegable"
+              placeholder="Buscar característica..." autocomplete="off"
+              oninput="filtrar_lista_caracteristicas(this.value)" aria-label="Buscar característica" />
+            <div id="lista_checkboxes_caracteristicas" class="lista_checkboxes lista_checkboxes--scroll">
+              <!-- Se llenan dinámicamente desde la BD -->
+            </div>
+            <p id="sin_resultados_caracteristicas" class="texto_sin_resultados" hidden>
+              No se encontraron características.
+            </p>
+          </div>
+        </div>
+
+        <div class="pie_filtros_movil">
+          <button type="button" id="boton_ver_resultados_filtros" class="boton_ver_resultados_filtros" onclick="cerrar_panel_filtros()">
+            Ver propiedades
+          </button>
+        </div>
+
+      </div>
+    </aside>
+    <!-- /barra_filtros -->
+
+
+    <!-- ── Sección Central — Propiedades ── -->
+    <section id="seccion_propiedades" class="seccion_propiedades" aria-label="Listado de propiedades">
+
+      <!-- Encabezado central -->
+      <div class="encabezado_propiedades">
+        <div class="fila_titulo_propiedades">
+          <div class="barra_acciones_listado">
+            <!-- Botón reabrir filtros (visible cuando sidebar cerrado o en móvil) -->
+            <button type="button" id="boton_reabrir_filtros" class="boton_reabrir_filtros oculto" onclick="alternar_panel_filtros()"
+              aria-label="Mostrar filtros" aria-expanded="false">
+              <img src="../assets/iconos/icono_filtros.svg" alt="" width="15" height="15" aria-hidden="true" />
+              <span>Filtros</span>
+              <span id="contador_filtros_activos" class="contador_filtros_activos" hidden>0</span>
+            </button>
+
+            <button type="button" id="boton_ampliar_mapa_superior" class="boton_ampliar_mapa_listado" onclick="abrir_mapa_ampliado()"
+              aria-label="Ampliar mapa">
+              <img src="../assets/iconos/icono_mapa.svg" alt="" width="15" height="15" aria-hidden="true" />
+              <span>Ampliar mapa</span>
+            </button>
+          </div>
+
+          <div>
+            <h2 id="titulo_seccion" class="titulo_seccion_propiedades">
+              Descubre tu próximo hogar
+            </h2>
+          </div>
+        </div>
+
+        <p id="contador_resultados" class="contador_resultados" aria-live="polite">
+          propiedades
+        </p>
+      </div>
+
+      <!-- Grilla de propiedades -->
+      <div id="grilla_propiedades" class="grilla_propiedades" role="list">
+        <!-- Las tarjetas se inyectan por JavaScript -->
+      </div>
+
+      <!-- Estado vacío -->
+      <div id="estado_vacio" class="estado_vacio oculto" role="status">
+        <span class="icono_vacio" aria-hidden="true">🏠</span>
+        <h3 class="titulo_vacio">Sin resultados</h3>
+        <p class="descripcion_vacio">No hay propiedades que coincidan con los filtros aplicados.</p>
+        <button class="boton_limpiar_grande" onclick="limpiar_filtros()">Limpiar filtros</button>
+      </div>
+
+    </section>
+    <!-- /seccion_propiedades -->
+
+
+    <!-- Panel del Mapa (derecha) — fijo a la altura de la pantalla -->
+    <aside id="panel_mapa_principal" class="panel_mapa" aria-label="Vista del mapa">
+      <!-- .mapa_fijo: queda fijo en pantalla; el aside solo reserva el 30% de ancho -->
+      <div class="mapa_fijo">
+        <!-- Contenedor del mapa de Leaflet -->
+        <div id="map"></div>
+
+        <div class="controles_superiores_mapa">
+          <button type="button" id="boton_ampliar_mapa" class="boton_ampliar_mapa" onclick="alternar_ampliar_mapa()" aria-label="Ampliar mapa" aria-expanded="false">
+            <svg id="icono_expandir_mapa" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icono_contraer_mapa" class="oculto" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <span id="texto_boton_ampliar_mapa">Ampliar mapa</span>
+          </button>
+          <button type="button" id="boton_ayuda_mapa" class="boton_ayuda_mapa" onclick="alternar_ayuda_mapa()" aria-label="Ayuda sobre el mapa" aria-expanded="false">?</button>
+        </div>
+
+        <div id="burbuja_ayuda_mapa" class="burbuja_ayuda_mapa oculto" role="region" aria-label="Cómo usar el mapa">
+          <p class="burbuja_ayuda_mapa__titulo">Cómo explorar el mapa</p>
+          <p class="burbuja_ayuda_mapa__texto">
+            Los marcadores circulares como <strong>+20</strong> agrupan varios inmuebles cercanos. Haz clic en ellos o acerca el zoom para separarlos, y pulsa cualquier marcador individual para ver su nombre e ir a sus detalles.
+          </p>
+        </div>
+
+        <div class="tarjeta_mapa">
+          <div class="tarjeta_mapa__encabezado">
+            <h4 class="titulo_tarjeta_mapa">Explorar área</h4>
+            <span id="badge_en_vista_mapa" class="badge_en_vista_mapa">0 en vista</span>
+          </div>
+          <p id="descripcion_tarjeta_mapa" class="descripcion_tarjeta_mapa">
+            Cargando propiedades en el mapa...
+          </p>
+          <div class="acciones_tarjeta_mapa">
+            <button type="button" id="boton_filtrar_area_mapa" class="boton_accion_mapa" onclick="alternar_filtro_area_mapa()" aria-pressed="false">
+              Filtrar lista en esta área
+            </button>
+            <button type="button" id="boton_ajustar_mapa" class="boton_accion_mapa boton_accion_mapa--secundario" onclick="ajustar_vista_mapa_propiedades()">
+              Ver todas
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <!-- /panel_mapa -->
+
+  </div>
+  <!-- /area_contenido -->
+
+  </div>
+  <!-- /panel_principal -->
+
+  <script src="../javascript/main.js"></script>
+</body>
+
+</html>

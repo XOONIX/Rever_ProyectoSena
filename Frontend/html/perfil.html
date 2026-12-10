@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Perfil - Rever Inmobiliaria</title>
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/login.css">
+    <link rel="stylesheet" href="../css/perfil.css">
+</head>
+<body>
+    <div class="contenedor_principal">
+        <div class="columna_izquierda">
+            <div class="contenedor_formulario">
+                <div class="encabezado_perfil">
+                    <button class="boton_volver" type="button" onclick="volver_a_inicio()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M19 12H5M12 19l-7-7 7-7"/>
+                        </svg>
+                        Volver
+                    </button>
+                    <h1 class="titulo_formulario">Mi Perfil</h1>
+                </div>
+                
+                <form id="formulario_perfil" class="formulario_registro">
+                    <!-- Campo oculto para almacenar opcionalmente el ID del Usuario -->
+                    <input type="hidden" id="id_usuario" value="" />
+
+                    <!-- Sección de imagen de perfil -->
+                    <div class="seccion_imagen_perfil">
+                        <div class="contenedor_imagen_perfil">
+                            <img 
+                                id="imagen_perfil_actual" 
+                                src="../assets/iconos/usuario.svg"
+                                alt="Imagen de perfil actual"
+                                class="imagen_perfil"
+                            />
+                            <div class="superposicion_imagen">
+                                <button type="button" class="boton_cambiar_imagen" onclick="abrir_selector_imagen()">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                        <circle cx="12" cy="13" r="4"/>
+                                    </svg>
+                                    Cambiar
+                                </button>
+                            </div>
+                        </div>
+                        <label for="input_imagen_perfil" class="etiqueta_campo" style="display:none;">Foto de perfil</label>
+                        <input 
+                            type="file" 
+                            id="input_imagen_perfil" 
+                            class="input_oculto" 
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            aria-label="Foto de perfil"
+                            onchange="manejar_cambio_imagen(event)"
+                        />
+                        <p class="ayuda_imagen">Clic en la imagen para cambiar tu foto de perfil (JPG, JPEG, PNG o WEBP · máx. 10 MB)</p>
+                        <button type="button" id="boton_eliminar_foto" class="boton_secundario oculto" style="margin-top: 0.5rem;" onclick="eliminar_foto_perfil()">Quitar foto</button>
+                    </div>
+
+                    <div class="grupo_campo">
+                        <label for="nombre_completo" class="etiqueta_campo">Nombre Completo</label>
+                        <input type="text" id="nombre_completo" class="campo_entrada" placeholder="Juan Pérez García" required>
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="correo_electronico" class="etiqueta_campo">Correo Electrónico</label>
+                        <input type="email" id="correo_electronico" class="campo_entrada" placeholder="tu@correo.com" readonly>
+                        <p class="texto_ayuda">El correo electrónico no se puede modificar.</p> 
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="telefono_contacto" class="etiqueta_campo">Teléfono de Contacto</label>
+                        <input type="tel" id="telefono_contacto" class="campo_entrada" placeholder="+57 300 123 4567" required>
+                    </div>
+                    
+                    <!-- Nueva Contraseña (Opcional) -->
+                    <div class="grupo_campo">
+                        <label for="nueva_contrasena" class="etiqueta_campo">Nueva Contraseña</label>
+                        <div class="contenedor_contrasena">
+                            <input type="password" id="nueva_contrasena" class="campo_entrada" placeholder="Déjala en blanco si no deseas cambiarla">
+                            <button type="button" class="boton_ojo" onclick="alternar_visibilidad_contrasena('nueva_contrasena', this)">
+                                <svg class="icono_ojo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Confirmar Nueva Contraseña -->
+                    <div class="grupo_campo">
+                        <label for="confirmar_nueva_contrasena" class="etiqueta_campo">Confirmar Nueva Contraseña</label>
+                        <div class="contenedor_contrasena">
+                            <input type="password" id="confirmar_nueva_contrasena" class="campo_entrada" placeholder="Repite tu nueva contraseña">
+                            <button type="button" class="boton_ojo" onclick="alternar_visibilidad_contrasena('confirmar_nueva_contrasena', this)">
+                                <svg class="icono_ojo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grupo_campo">
+                        <label for="tipo_usuario" class="etiqueta_campo">Tipo de Usuario</label>
+                        <select id="tipo_usuario" class="campo_entrada">
+                            <option value="3">Comprador</option>
+                            <option value="2">Vendedor</option>
+                        </select>
+                        <p class="texto_ayuda">El tipo de usuario define lo que gustas hacer en la plataforma</p>
+                    </div>
+                    
+                    <div class="grupo_botones">
+                        <button type="submit" class="boton_principal">Guardar Cambios</button>
+                        <button type="button" class="boton_secundario" onclick="cancelar()">Cancelar</button>
+                    </div>
+                </form>
+                
+                <div class="seccion_danger">
+                    <h3 class="titulo_danger">Zona de Peligro</h3>
+                    <p class="descripcion_danger">Estas acciones son irreversibles.</p>
+                    <button class="boton_danger" type="button" onclick="eliminar_cuenta()">Eliminar mi cuenta</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="columna_derecha">
+            <div class="contenedor_imagen">
+                <div class="superposicion_texto">
+                    <h2 class="titulo_imagen">Personaliza tu experiencia</h2>
+                    <p class="subtitulo_imagen">Mantén tu información actualizada para una mejor experiencia</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="modal_confirmacion" class="modal_oculto">
+    <div class="modal_contenido">
+        <h3 id="modal_titulo" class="modal_titulo">Eliminar Cuenta</h3>
+        <p id="modal_mensaje" class="modal_mensaje">
+            Esta acción es permanente. Para confirmar, escribe <strong style="color: #e53e3e;">ELIMINAR</strong> a continuación:
+        </p>
+        
+        <label for="modal_input_confirmacion" class="etiqueta_campo" style="display:none;">Confirmación de eliminación</label>
+        <input type="text" id="modal_input_confirmacion" class="campo_entrada" placeholder="Escribe ELIMINAR" aria-label="Confirmación de eliminación" style="margin-bottom: 1rem;">
+        
+        <div class="modal_acciones">
+            <button id="modal_btn_cancelar" class="boton_secundario" type="button">Cancelar</button>
+            <button id="modal_btn_confirmar" class="boton_danger" type="button">Eliminar mi cuenta</button>
+        </div>
+    </div>
+    </div>
+
+    <!-- Carga del JS -->
+    <script src="../javascript/perfil.js" defer></script>
+</body>
+</html>

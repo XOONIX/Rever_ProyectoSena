@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear Cuenta - Rever Inmobiliaria</title>
+     <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/login.css">
+</head>
+<body>
+
+    <div id="contenedor_notificaciones" class="contenedor_notificaciones"></div>
+    <div class="contenedor_principal">
+        <div class="columna_izquierda">
+            <div class="contenedor_formulario">
+                <h1 class="titulo_formulario">Crear Cuenta</h1>
+                
+                <form id="formulario_registro" class="formulario_registro" novalidate>
+                    <div class="grupo_campo">
+                        <label for="nombre_completo" class="etiqueta_campo">Nombre Completo</label>
+                        <input type="text" id="nombre_completo" class="campo_entrada" placeholder="Juan Pérez García" aria-describedby="error_reg_nombre" required>
+                        <p id="error_reg_nombre" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="correo_electronico" class="etiqueta_campo">Correo Electrónico</label>
+                        <input type="email" id="correo_electronico" class="campo_entrada" placeholder="tu@correo.com" aria-describedby="error_reg_correo" required>
+                        <p id="error_reg_correo" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="telefono_contacto" class="etiqueta_campo">Teléfono de Contacto</label>
+                        <input type="tel" id="telefono_contacto" class="campo_entrada" placeholder="+57 300 123 4567" aria-describedby="error_reg_telefono" required>
+                        <p id="error_reg_telefono" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="contrasena" class="etiqueta_campo">Contraseña</label>
+                        <div class="contenedor_contrasena">
+                            <input type="password" id="contrasena" class="campo_entrada" placeholder="Mínimo 8 caracteres" minlength="8" aria-describedby="error_reg_contrasena" required>
+                            <button type="button" class="boton_ojo" onclick="alternar_visibilidad_contrasena('contrasena', this)">
+                                <svg class="icono_ojo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <p id="error_reg_contrasena" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+                    
+                    <div class="grupo_campo">
+                        <label for="confirmar_contrasena" class="etiqueta_campo">Confirmar Contraseña</label>
+                        <div class="contenedor_contrasena">
+                            <input type="password" id="confirmar_contrasena" class="campo_entrada" placeholder="Repite tu contraseña" aria-describedby="error_reg_confirmar" required>
+                            <button type="button" class="boton_ojo" onclick="alternar_visibilidad_contrasena('confirmar_contrasena', this)">
+                                <svg class="icono_ojo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <p id="error_reg_confirmar" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+
+                    <div class="grupo_campo">
+                        <label for="tipo_usuario" class="etiqueta_campo">Registrarme como</label>
+                        <select id="tipo_usuario" class="campo_entrada" aria-describedby="error_reg_rol" required>
+                            <option value="" disabled selected>Selecciona un rol</option>
+                            <option value="3">Comprador</option>
+                            <option value="2">Vendedor</option>
+                        </select>
+                        <p id="error_reg_rol" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+
+                    <div class="grupo_campo grupo_checkbox" id="grupo_aceptar_datos">
+                        <label class="contenedor_checkbox">
+                            <input type="checkbox" id="aceptar_datos" aria-describedby="error_reg_datos" required>
+                            <span class="texto_checkbox">Acepto el tratamiento de mis datos personales según la política de privacidad</span>
+                            <span class="checkmark"></span>
+                        </label>
+                        <p id="error_reg_datos" class="mensaje_error oculto" role="alert"></p>
+                    </div>
+
+                    <div id="alerta_registro_general" class="alerta_formulario_general oculto" role="alert"></div>
+
+                    <button type="submit" class="boton_principal">Registrarse</button>
+                </form>
+                
+                <div class="separador">
+                    <span class="texto_separador">o continúa con</span>
+                </div>
+                
+                <div id="contenedor_boton_google" class="contenedor_boton_google" data-texto-google="signup_with"></div>
+                
+                <div class="enlaces_formulario">
+                    <a href="login.html" class="enlace_registro">¿Ya tienes cuenta? <span class="texto_dorado">Inicia sesión aquí</span></a>
+                    <a href="login.html?recuperar=true" class="enlace_registro">¿Olvidaste tu contraseña? <span class="texto_dorado">Recuperar acceso</span></a>
+                </div>
+                
+                <p class="texto_copyright">© 2026 Rever Inmobiliaria. Todos los derechos reservados.</p>
+            </div>
+        </div>
+        
+        <div class="columna_derecha">
+            <div class="contenedor_imagen">
+                <div class="superposicion_texto">
+                    <h2 class="titulo_imagen">Encuentra tu hogar ideal</h2>
+                    <p class="subtitulo_imagen">Gestionamos propiedades excepcionales para ti</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="../javascript/main.js"></script>
+    <script src="../javascript/registro.js?v=2"></script>
+    <script src="../javascript/login.js?v=5"></script>
+    <script src="../javascript/google_auth.js?v=2"></script>
+</body>
+</html>

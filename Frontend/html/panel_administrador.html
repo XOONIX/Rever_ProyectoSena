@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rever — Panel Administrador</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="../css/panel_administrador.css" />
+</head>
+<body>
+
+  <div id="contenedor_notificaciones" class="contenedor_notificaciones" aria-live="polite"></div>
+
+  <!-- ══════════════════════════════════════════
+       PANTALLA — PANEL ADMINISTRADOR
+  ══════════════════════════════════════════ -->
+  <div
+    id="pantalla_admin"
+    class="pantalla_admin"
+    aria-label="Panel de administración"
+  >
+
+    <!-- Barra lateral -->
+    <aside class="barra_lateral" role="complementary" aria-label="Menú de administración">
+      <div class="barra_lateral__encabezado">
+        <div class="barra_lateral__marca" aria-hidden="true">
+          <img src="../assets/iconos/escudo.svg" alt="" class="barra_lateral__icono_marca" />
+        </div>
+        <div>
+          <p class="barra_lateral__titulo_panel">Panel Admin</p>
+          <p class="barra_lateral__nombre_sistema">Rever Pro</p>
+        </div>
+      </div>
+
+      <nav class="barra_lateral__nav" role="navigation" aria-label="Vistas del panel">
+        <button type="button" class="barra_lateral__item barra_lateral__item--activo" data-vista="tablero" aria-current="page">
+          <img src="../assets/iconos/grafico.svg" alt="" class="barra_lateral__item_icono" aria-hidden="true" />
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="barra_lateral__item" data-vista="inmuebles">
+          <img src="../assets/iconos/edificio.svg" alt="" class="barra_lateral__item_icono" aria-hidden="true" />
+          <span>Inmuebles</span>
+          <span id="insignia_pendientes" class="barra_lateral__insignia" hidden>0</span>
+        </button>
+        <button type="button" class="barra_lateral__item" data-vista="usuarios">
+          <img src="../assets/iconos/usuarios.svg" alt="" class="barra_lateral__item_icono" aria-hidden="true" />
+          <span>Usuarios</span>
+        </button>
+      </nav>
+
+      <div class="barra_lateral__pie">
+        <div class="contenedor_menu_usuario_admin">
+          <button
+            type="button"
+            id="boton_menu_usuario_admin"
+            class="barra_lateral__avatar barra_lateral__avatar--clickeable"
+            aria-label="Menú de usuario"
+            aria-expanded="false"
+          >
+            <img src="../assets/iconos/salir.svg" alt="Menú de sesión" class="icono_opcion_admin" />
+          </button>
+
+          <!-- Menú desplegable -->
+          <div id="menu_usuario_admin" class="menu_usuario_admin menu_usuario_admin--oculto" role="menu">
+            <button type="button" id="boton_cerrar_sesion_admin" class="opcion_menu_admin opcion_menu_admin--cerrar_sesion">
+              <img src="../assets/iconos/salir.svg" alt="" class="icono_opcion_admin" />
+              <span>Cerrar Sesión</span>
+            </button>
+          </div>
+        </div>
+        <div class="barra_lateral__info_usuario">
+          <p id="admin_nombre_usuario" class="barra_lateral__nombre_usuario">Administrador</p>
+          <p id="admin_correo_usuario" class="barra_lateral__correo_usuario"></p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Contenido principal del admin -->
+    <div class="contenido_admin">
+
+      <!-- Encabezado interno -->
+      <header class="encabezado_admin" role="banner">
+        <div>
+          <h1 id="titulo_vista_actual" class="encabezado_admin__titulo">Panel de administración</h1>
+          <button type="button" id="boton_volver" class="encabezado_admin__volver" style="display:none">
+            ← Volver a listado
+          </button>
+        </div>
+      </header>
+
+      <!-- ── Vista: TABLERO ── -->
+      <section id="vista_tablero" class="vista_admin vista_admin--activa" aria-label="Dashboard principal">
+        <div class="cuadricula_estadisticas">
+
+          <article class="tarjeta_estadistica" aria-label="Inmuebles aprobados">
+            <div class="tarjeta_estadistica__encabezado">
+              <p class="tarjeta_estadistica__etiqueta">Inmuebles aprobados</p>
+              <div class="tarjeta_estadistica__icono tarjeta_estadistica__icono--verde" aria-hidden="true">
+                <img src="../assets/iconos/verificado.svg" alt="" />
+              </div>
+            </div>
+            <p class="tarjeta_estadistica__valor" id="stat_verificadas">0</p>
+            <p class="tarjeta_estadistica__subtexto">publicados y activos</p>
+          </article>
+
+          <article class="tarjeta_estadistica" aria-label="Pendientes de revisión">
+            <div class="tarjeta_estadistica__encabezado">
+              <p class="tarjeta_estadistica__etiqueta">Pendientes</p>
+              <div class="tarjeta_estadistica__icono tarjeta_estadistica__icono--dorado" aria-hidden="true">
+                <img src="../assets/iconos/reloj.svg" alt="" />
+              </div>
+            </div>
+            <p class="tarjeta_estadistica__valor" id="stat_pendientes">0</p>
+            <p class="tarjeta_estadistica__subtexto">esperando revisión</p>
+          </article>
+
+          <article class="tarjeta_estadistica" aria-label="Inmuebles rechazados">
+            <div class="tarjeta_estadistica__encabezado">
+              <p class="tarjeta_estadistica__etiqueta">Rechazados</p>
+              <div class="tarjeta_estadistica__icono tarjeta_estadistica__icono--rojo" aria-hidden="true">
+                <img src="../assets/iconos/cerrar.svg" alt="" />
+              </div>
+            </div>
+            <p class="tarjeta_estadistica__valor" id="stat_rechazadas">0</p>
+            <p class="tarjeta_estadistica__subtexto">publicaciones rechazadas</p>
+          </article>
+
+          <article class="tarjeta_estadistica" aria-label="Total listados">
+            <div class="tarjeta_estadistica__encabezado">
+              <p class="tarjeta_estadistica__etiqueta">Total listados</p>
+              <div class="tarjeta_estadistica__icono tarjeta_estadistica__icono--gris" aria-hidden="true">
+                <img src="../assets/iconos/edificio.svg" alt="" />
+              </div>
+            </div>
+            <p class="tarjeta_estadistica__valor" id="stat_total">0</p>
+            <p class="tarjeta_estadistica__subtexto">en la plataforma</p>
+          </article>
+
+        </div><!-- /cuadricula_estadisticas -->
+
+        <!-- Panel de pendientes -->
+        <div class="cuadricula_paneles">
+          <div class="panel_tablero" aria-labelledby="titulo_panel_pendientes">
+            <div class="panel_tablero__encabezado">
+              <h2 id="titulo_panel_pendientes" class="panel_tablero__titulo">Pendientes de revisión</h2>
+              <span id="etiqueta_pendientes_tablero" class="etiqueta_dorada">0 pendientes</span>
+            </div>
+            <ul class="lista_pendientes" id="lista_pendientes_tablero" aria-label="Inmuebles pendientes de revisión">
+              <!-- Generado por JS -->
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Vista: INMUEBLES ── -->
+      <section id="vista_inmuebles" class="vista_admin" aria-label="Gestión de inmuebles">
+        <div class="barra_herramientas">
+          <div class="campo_busqueda" role="search">
+            <img src="../assets/iconos/buscar.svg" alt="" class="campo_busqueda__icono" aria-hidden="true" />
+            <input
+              type="search"
+              id="buscador_inmuebles"
+              class="campo_busqueda__input"
+              placeholder="Buscar inmueble, ciudad o propietario..."
+              aria-label="Buscar inmueble, ciudad o propietario"
+            />
+          </div>
+          <div class="grupo_filtros" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="boton_filtro boton_filtro--activo" data-filtro="todos">Todos</button>
+            <button type="button" class="boton_filtro" data-filtro="pendiente">Pendiente</button>
+            <button type="button" class="boton_filtro" data-filtro="aprobado">Aprobado</button>
+            <button type="button" class="boton_filtro" data-filtro="rechazado">Rechazado</button>
+          </div>
+        </div>
+
+        <!-- Tabla de inmuebles (escritorio) -->
+        <div class="tabla_envolvente" role="region" aria-label="Lista de inmuebles">
+          <table class="tabla_inmuebles" aria-label="Inmuebles registrados">
+            <thead>
+              <tr>
+                <th scope="col">Inmueble</th>
+                <th scope="col">Propietario</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo_tabla_inmuebles">
+              <!-- Generado por JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Cards móvil -->
+        <div id="cards_inmuebles_movil" class="cards_movil" role="list" aria-label="Inmuebles registrados">
+          <!-- Generado por JS -->
+        </div>
+      </section>
+
+      <!-- ── Vista: DETALLE INMUEBLE ── -->
+      <section id="vista_detalle" class="vista_admin" aria-label="Detalle del inmueble">
+        <div id="contenido_detalle">
+          <!-- Generado dinámicamente por JS -->
+        </div>
+      </section>
+
+      <!-- ── Vista: USUARIOS ── -->
+      <section id="vista_usuarios" class="vista_admin" aria-label="Gestión de usuarios">
+        <div class="barra_herramientas">
+          <div class="campo_busqueda" role="search">
+            <img src="../assets/iconos/buscar.svg" alt="" class="campo_busqueda__icono" aria-hidden="true" />
+            <input
+              type="search"
+              id="buscador_usuarios"
+              class="campo_busqueda__input"
+              placeholder="Buscar por nombre, correo o teléfono..."
+              aria-label="Buscar usuario"
+            />
+          </div>
+          <div class="grupo_filtros" role="group" aria-label="Filtrar por rol">
+            <button type="button" class="boton_filtro boton_filtro--activo" data-filtro-usuario="todos">Todos</button>
+            <button type="button" class="boton_filtro" data-filtro-usuario="1">Administrador</button>
+            <button type="button" class="boton_filtro" data-filtro-usuario="2">Vendedor</button>
+            <button type="button" class="boton_filtro" data-filtro-usuario="3">Comprador</button>
+          </div>
+          <button type="button" id="boton_nuevo_admin" class="boton_agregar">
+            + Nuevo administrador
+          </button>
+        </div>
+
+        <!-- Tabla usuarios (escritorio) -->
+        <div class="tabla_envolvente" role="region" aria-label="Lista de usuarios">
+          <table class="tabla_usuarios" aria-label="Usuarios registrados">
+            <thead>
+              <tr>
+                <th scope="col">Usuario</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Teléfono</th>
+                <th scope="col">Cuenta</th>
+                <th scope="col">Registro</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo_tabla_usuarios">
+              <!-- Generado por JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Cards móvil -->
+        <div id="cards_usuarios_movil" class="cards_movil" role="list" aria-label="Usuarios registrados">
+          <!-- Generado por JS -->
+        </div>
+      </section>
+
+    </div><!-- /contenido_admin -->
+
+    <!-- Barra de navegación inferior (móvil) -->
+    <nav class="nav_inferior_movil" role="navigation" aria-label="Navegación del panel (móvil)">
+      <button type="button" class="nav_inferior_movil__item nav_inferior_movil__item--activo" data-vista="tablero">
+        <img src="../assets/iconos/grafico.svg" alt="" class="nav_inferior_movil__icono" aria-hidden="true" />
+        <span class="nav_inferior_movil__etiqueta">Dashboard</span>
+      </button>
+      <button type="button" class="nav_inferior_movil__item" data-vista="inmuebles">
+        <img src="../assets/iconos/edificio.svg" alt="" class="nav_inferior_movil__icono" aria-hidden="true" />
+        <span class="nav_inferior_movil__etiqueta">Inmuebles</span>
+      </button>
+      <button type="button" class="nav_inferior_movil__item" data-vista="usuarios">
+        <img src="../assets/iconos/usuarios.svg" alt="" class="nav_inferior_movil__icono" aria-hidden="true" />
+        <span class="nav_inferior_movil__etiqueta">Usuarios</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- Modal detalle de usuario -->
+  <div id="modal_usuario_admin" class="modal_admin modal_admin--oculto" role="dialog" aria-modal="true" aria-labelledby="modal_usuario_titulo">
+    <div class="modal_admin__fondo" id="modal_usuario_fondo"></div>
+    <div class="modal_admin__contenido">
+      <div class="modal_admin__cabecera">
+        <h2 id="modal_usuario_titulo" class="modal_admin__titulo">Detalle de usuario</h2>
+        <button type="button" id="modal_usuario_cerrar" class="boton_cerrar" aria-label="Cerrar modal">✕</button>
+      </div>
+      <div id="modal_usuario_cuerpo" class="modal_admin__cuerpo"></div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación de acciones -->
+  <div id="modal_confirmacion_admin" class="modal_admin modal_admin--oculto" role="alertdialog" aria-modal="true" aria-labelledby="modal_confirmacion_titulo" aria-describedby="modal_confirmacion_mensaje">
+    <div class="modal_admin__fondo" id="modal_confirmacion_fondo"></div>
+    <div class="modal_admin__contenido">
+      <div class="modal_admin__cabecera">
+        <h2 id="modal_confirmacion_titulo" class="modal_admin__titulo">Confirmar acción</h2>
+        <button type="button" id="modal_confirmacion_cerrar" class="boton_cerrar" aria-label="Cerrar confirmación">✕</button>
+      </div>
+      <div class="modal_admin__cuerpo">
+        <div class="modal_admin__aviso">
+          <div class="modal_admin__icono_aviso" aria-hidden="true">
+            <img src="../assets/iconos/alerta.svg" alt="" />
+          </div>
+          <div>
+            <p id="modal_confirmacion_mensaje" class="modal_admin__mensaje"></p>
+            <p id="modal_confirmacion_subtexto" class="modal_admin__subtexto"></p>
+          </div>
+        </div>
+        <div class="modal_admin__acciones">
+          <button type="button" id="modal_confirmacion_cancelar" class="boton_secundario">Cancelar</button>
+          <button type="button" id="modal_confirmacion_aceptar" class="boton_peligro_modal">Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal crear usuario administrador -->
+  <div id="modal_crear_admin" class="modal_admin modal_admin--oculto" role="dialog" aria-modal="true" aria-labelledby="modal_crear_admin_titulo">
+    <div class="modal_admin__fondo" id="modal_crear_admin_fondo"></div>
+    <div class="modal_admin__contenido">
+      <div class="modal_admin__cabecera">
+        <h2 id="modal_crear_admin_titulo" class="modal_admin__titulo">Nuevo administrador</h2>
+        <button type="button" id="modal_crear_admin_cerrar" class="boton_cerrar" aria-label="Cerrar modal">✕</button>
+      </div>
+      <div class="modal_admin__cuerpo">
+        <p class="modal_admin__nota_info">
+          Solo un administrador con sesión activa puede registrar otro administrador. La cuenta deberá confirmarse mediante el correo de verificación antes de iniciar sesión.
+        </p>
+        <form id="formulario_crear_admin" novalidate>
+          <div class="grupo_formulario">
+            <label for="nuevo_admin_nombre">Nombre completo</label>
+            <input type="text" id="nuevo_admin_nombre" placeholder="Ej. Ana Gómez" aria-describedby="error_nuevo_admin_nombre" required />
+            <p id="error_nuevo_admin_nombre" class="mensaje_error_modal" hidden role="alert"></p>
+          </div>
+          <div class="grupo_formulario">
+            <label for="nuevo_admin_correo">Correo electrónico</label>
+            <input type="email" id="nuevo_admin_correo" placeholder="admin@rever.co" aria-describedby="error_nuevo_admin_correo" required />
+            <p id="error_nuevo_admin_correo" class="mensaje_error_modal" hidden role="alert"></p>
+          </div>
+          <div class="grupo_formulario">
+            <label for="nuevo_admin_telefono">Teléfono</label>
+            <input type="tel" id="nuevo_admin_telefono" placeholder="+57 300 123 4567" aria-describedby="error_nuevo_admin_telefono" required />
+            <p id="error_nuevo_admin_telefono" class="mensaje_error_modal" hidden role="alert"></p>
+          </div>
+          <div class="grupo_formulario">
+            <label for="nuevo_admin_contrasena">Contraseña</label>
+            <input type="password" id="nuevo_admin_contrasena" placeholder="Mínimo 8 caracteres" minlength="8" aria-describedby="error_nuevo_admin_contrasena" required />
+            <p id="error_nuevo_admin_contrasena" class="mensaje_error_modal" hidden role="alert"></p>
+          </div>
+          <div class="grupo_formulario">
+            <label for="nuevo_admin_confirmar">Confirmar contraseña</label>
+            <input type="password" id="nuevo_admin_confirmar" placeholder="Repite la contraseña" aria-describedby="error_nuevo_admin_confirmar" required />
+            <p id="error_nuevo_admin_confirmar" class="mensaje_error_modal" hidden role="alert"></p>
+          </div>
+          <p id="alerta_crear_admin_general" class="alerta_modal_admin" hidden role="alert"></p>
+          <div class="modal_admin__acciones">
+            <button type="button" id="modal_crear_admin_cancelar" class="boton_secundario">Cancelar</button>
+            <button type="submit" id="boton_submit_crear_admin" class="boton_primario">Crear administrador</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="../javascript/mainpanel_administrador.js"></script>
+</body>
+</html>

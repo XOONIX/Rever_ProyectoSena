@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Demostración Vanilla del apartado de favoritos de Rever Inmobiliaria"
+    />
+    <title>Favoritos | Rever Inmobiliaria</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/estilos.css" />
+  </head>
+  <body>
+    <header class="barra_superior">
+      <a class="marca" href="#" aria-label="Rever Inmobiliaria">
+        <span class="marca_simbolo" aria-hidden="true">R</span>
+        <span>
+          <strong>REVER</strong>
+          <small>INMOBILIARIA</small>
+        </span>
+      </a>
+
+      <nav class="navegacion" aria-label="Navegación principal">
+        <a class="activo" href="#">Inicio</a>
+        <a href="#">Arriendo</a>
+        <a href="#">Compra</a>
+      </nav>
+
+      <div class="acciones_cabecera">
+        <button
+          id="boton_abrir_favoritos"
+          class="boton_icono boton_favoritos"
+          type="button"
+          aria-label="Abrir favoritos"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"></path>
+          </svg>
+          <span id="contador_favoritos" class="contador_favoritos oculto">0</span>
+        </button>
+        <button class="boton_icono" type="button" aria-label="Ver mapa">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+          </svg>
+        </button>
+        <button class="avatar" type="button" aria-label="Perfil de usuario">UD</button>
+      </div>
+    </header>
+
+    <main class="pagina_principal">
+      <aside class="panel_filtros">
+        <div class="titulo_filtros">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 21v-7"></path>
+            <path d="M4 10V3"></path>
+            <path d="M12 21v-9"></path>
+            <path d="M12 8V3"></path>
+            <path d="M20 21v-5"></path>
+            <path d="M20 12V3"></path>
+            <path d="M1 14h6"></path>
+            <path d="M9 8h6"></path>
+            <path d="M17 16h6"></path>
+          </svg>
+          <span>Filtros</span>
+        </div>
+
+        <fieldset>
+          <legend>Tipo de inmueble</legend>
+          <label><input type="checkbox" /> Casas</label>
+          <label><input type="checkbox" /> Apartamentos</label>
+          <label><input type="checkbox" /> Estudios</label>
+          <label><input type="checkbox" /> Fincas</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Operación</legend>
+          <label><input type="radio" name="operacion" checked /> Todos</label>
+          <label><input type="radio" name="operacion" /> Venta</label>
+          <label><input type="radio" name="operacion" /> Arriendo</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Habitaciones</legend>
+          <div class="opciones_numericas">
+            <button type="button">1</button>
+            <button type="button">2</button>
+            <button type="button">3</button>
+            <button type="button">4+</button>
+          </div>
+        </fieldset>
+      </aside>
+
+      <section class="resultados" aria-labelledby="titulo_resultados">
+        <header class="cabecera_resultados">
+          <div>
+            <p class="sobrelinea">Selección Rever</p>
+            <h1 id="titulo_resultados">Descubre tu próximo hogar</h1>
+            <p>Espacios únicos elegidos para cada estilo de vida.</p>
+          </div>
+          <span>6 propiedades</span>
+        </header>
+        <div id="cuadricula_propiedades" class="cuadricula_propiedades"></div>
+      </section>
+
+      <aside class="panel_mapa" aria-label="Mapa de propiedades">
+        <div class="calles calle_uno"></div>
+        <div class="calles calle_dos"></div>
+        <div class="calles calle_tres"></div>
+        <span class="marcador marcador_uno"></span>
+        <span class="marcador marcador_dos"></span>
+        <span class="marcador marcador_tres"></span>
+        <div class="resumen_mapa">
+          <strong>Explorar mapa</strong>
+          <span>6 propiedades en las zonas mostradas</span>
+        </div>
+      </aside>
+    </main>
+
+    <div id="modal_favoritos" class="modal_favoritos oculto" aria-hidden="true">
+      <section
+        class="contenido_modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo_favoritos"
+      >
+        <header class="cabecera_modal">
+          <div>
+            <p class="sobrelinea sobrelinea_icono">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"></path>
+              </svg>
+              Tu selección
+            </p>
+            <h2 id="titulo_favoritos">Inmuebles favoritos</h2>
+            <p id="resumen_favoritos">0 inmuebles guardados</p>
+          </div>
+          <button
+            id="boton_cerrar_favoritos"
+            class="boton_cerrar"
+            type="button"
+            aria-label="Cerrar favoritos"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </header>
+        <div id="lista_favoritos" class="cuerpo_modal"></div>
+      </section>
+    </div>
+
+    <div id="notificacion" class="notificacion oculto" role="status" aria-live="polite"></div>
+
+    <script src="js/favoritos.js"></script>
+  </body>
+</html>

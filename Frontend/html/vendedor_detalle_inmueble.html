@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar Inmueble y Documentos - Rever</title>
+    <link rel="stylesheet" href="../css/vendedor_detalle_inmueble.css">
+</head>
+<body>
+    <div class="container">
+    <div style="margin-bottom: 1rem;">
+        <a href="mis_inmuebles.html" style="text-decoration:none;color:#4B5563;font-weight:600;font-size:0.9rem;">← Volver a Mis Inmuebles</a>
+    </div>
+    <h1>Editar mi Inmueble</h1>
+    <p class="subtitle">Actualiza la información de tu propiedad y gestiona los documentos requeridos para su validación.</p>
+
+    <div id="banner_estado_inmueble" style="margin-bottom: 1.25rem; padding: 0.85rem 1rem; border-radius: 0.65rem; background: #F3F4F6; color: #1F2937; font-size: 0.9rem;">
+        Cargando datos del inmueble...
+    </div>
+
+    <form id="editPropertyForm">
+        <!-- 1. CARACTERÍSTICAS BÁSICAS -->
+        <div class="section">
+            <div class="section-title">🏢 Información del Inmueble</div>
+            <div class="form-group">
+                <label for="title">Título del Anuncio</label>
+                <input type="text" id="title" name="title" maxlength="150" required>
+            </div>
+
+            <div class="form-group">
+                <label for="address">Dirección</label>
+                <input type="text" id="address" name="address" maxlength="200" required>
+            </div>
+            
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="price">Precio ($)</label>
+                    <input type="number" id="price" name="price" min="1" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="area">Área Privada (m²)</label>
+                    <input type="number" id="area" name="area" min="1" required>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="rooms">Habitaciones</label>
+                    <input type="number" id="rooms" name="rooms" min="0" max="10" required>
+                </div>
+                <div class="form-group">
+                    <label for="bathrooms">Baños</label>
+                    <input type="number" id="bathrooms" name="bathrooms" min="0" max="10" required>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="floors">Pisos</label>
+                    <input type="number" id="floors" name="floors" min="1" max="200" required>
+                </div>
+                <div class="form-group">
+                    <label for="estrato">Estrato (1 - 6)</label>
+                    <input type="number" id="estrato" name="estrato" min="1" max="6" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Descripción Detallada</label>
+                <textarea id="description" name="description" rows="4" required></textarea>
+            </div>
+        </div>
+
+        <!-- ACCIONES -->
+        <div class="btn-container">
+            <button type="button" class="btn btn-secondary" onclick="window.location.href='mis_inmuebles.html'">Cancelar</button>
+            <button type="submit" id="btnGuardarCambios" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+    </form>
+
+    <!-- 2. DOCUMENTOS DEL INMUEBLE -->
+    <div class="section" style="margin-top: 2rem;">
+        <div class="section-title">📄 Validación Documental</div>
+        <p style="font-size: 0.85rem; color: #4B5563; margin-bottom: 1rem;">
+            Sube o reemplaza los documentos del inmueble (PDF, JPG, PNG o WEBP, máx. 15 MB). Si un documento fue rechazado, revisa la observación y vuelve a subirlo.
+        </p>
+        <div id="contenedor_documentos_vendedor" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <p style="font-size: 0.85rem; color: #6B7280;">Cargando documentos...</p>
+        </div>
+    </div>
+
+    </div>
+    <script src="../javascript/vendedor_detalle_inmueble.js"></script>
+</body>
+</html>
