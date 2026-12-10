@@ -862,6 +862,31 @@ namespace rever.Tests.Controllers
             result.Should().BeOfType<UnauthorizedObjectResult>();
         }
 
+        [Fact]
+        public async Task Google_ConCredentialDeGis_ValidaIdTokenYRetornaJwt()
+        {
+            var googleMock = new Mock<IGoogleTokenValidator>();
+            googleMock.Setup(g => g.ValidarAsync("gis-credential-jwt", null))
+                      .ReturnsAsync(new GoogleUserInfo("gis.google@test.com", true, "GIS User", "https://foto.test/gis.jpg", "sub-gis"));
+
+            Usuario? usuarioCreado = null;
+            _usuarioRepositoryMock.SetupSequence(r => r.GetByEmailWithRolAsync("gis.google@test.com"))
+                                  .ReturnsAsync((Usuario?)null)
+                                  .ReturnsAsync(() => usuarioCreado);
+            _usuarioRepositoryMock.Setup(r => r.PostUsuario(It.IsAny<Usuario>()))
+                                  .Callback<Usuario>(u => { u.IdUsuario = 77; usuarioCreado = u; })
+                                  .ReturnsAsync(true);
+
+            var sut = new AuthController(_configurationMock.Object, _usuarioRepositoryMock.Object, _emailServiceMock.Object, google_token_validator: googleMock.Object);
+
+            var result = await sut.Google(new GoogleAuthDto { Credential = "gis-credential-jwt" });
+
+            result.Should().BeOfType<OkObjectResult>();
+            usuarioCreado.Should().NotBeNull();
+            usuarioCreado!.IdRol.Should().Be(3);
+            usuarioCreado.Confirmado.Should().BeTrue();
+        }
+
         #endregion
     }
 }

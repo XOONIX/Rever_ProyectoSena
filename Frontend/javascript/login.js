@@ -564,23 +564,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-if (typeof globalThis.mostrar_inicio_sesion_gmail !== 'function') {
-    globalThis.mostrar_inicio_sesion_gmail = function () {
-        const mensaje = 'Cargando acceso con Google...';
-        if (obtenerRecup('alerta_login_general')) {
-            mostrar_alerta_login(mensaje, 'info');
-            return;
-        }
-        if (typeof mostrar_alerta_registro === 'function' && document.getElementById('alerta_registro_general')) {
-            mostrar_alerta_registro(mensaje, 'info');
-            return;
-        }
-        if (typeof mostrar_notificacion === 'function') {
-            mostrar_notificacion(mensaje, 'info');
-        }
-    };
-}
-
 function mostrar_olvidaste_contrasena() {
     const seccionLogin = obtenerRecup('seccion_login');
     const seccionRecup = obtenerRecup('seccion_recuperacion');
@@ -608,88 +591,4 @@ function mostrar_olvidaste_contrasena() {
 
     cambiar_vista_recup('correo');
     globalThis.setTimeout(() => campoCorreoRecup?.focus(), 80);
-}
-/*se agrega el código para el inicio de sesión con Google */
-
-const CLIENT_ID_GOOGLE = "306426708153-43gnd5v81ckero6s3bldeu6cbhm91jrr.apps.googleusercontent.com";
-const URL_API_GOOGLE = "http://localhost:7015/api/auth/google";
-
-function renderizar_boton_google() {
-    google.accounts.id.initialize({
-        client_id: CLIENT_ID_GOOGLE,
-        callback: manejar_respuesta_google
-    });
-
-    google.accounts.id.renderButton(
-        document.getElementById("boton_google_login"),
-        {
-            theme: "outline",
-            size: "large",
-            text: "signin_with"
-        }
-    );
-}
-
-window.addEventListener("DOMContentLoaded", () => {
-    if (window.google?.accounts?.id) {
-        renderizar_boton_google();
-        return;
-    }
-
-    let intentos = 0;
-    const intervalo = setInterval(() => {
-        intentos++;
-        if (window.google?.accounts?.id) {
-            clearInterval(intervalo);
-            renderizar_boton_google();
-        } else if (intentos >= 25) {
-            clearInterval(intervalo);
-            console.error("No cargó Google Identity Services.");
-        }
-    }, 150);
-});
-
-async function manejar_respuesta_google(response) {
-    if (!response || !response.credential) {
-        console.error("No se recibió credential de Google.");
-        return;
-    }
-
-    try {
-        const respuesta = await fetch(URL_API_GOOGLE, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                credential: response.credential
-            })
-        });
-
-        if (!respuesta.ok) {
-            const mensaje_error = await respuesta.text();
-            console.error("Error del backend en /api/auth/google:", mensaje_error);
-            alert(mensaje_error || "No se pudo iniciar sesión con Google.");
-            return;
-        }
-
-        const datos_sesion = await respuesta.json();
-        const token_jwt = datos_sesion.token ?? datos_sesion.Token;
-        const foto_url = datos_sesion.fotoPerfilUrl ?? datos_sesion.FotoPerfilUrl;
-
-        if (!token_jwt) {
-            console.error("La respuesta no incluyó un JWT:", datos_sesion);
-            return;
-        }
-
-        localStorage.setItem("token", token_jwt);
-        if (foto_url) {
-            localStorage.setItem("foto_perfil_url", foto_url);
-        }
-
-        // Cambia esta ruta por la página principal a la que redirige tu login normal
-        window.location.href = "index.html";
-    } catch (error) {
-        console.error("Error de red al conectar con el backend:", error);
-    }
 }

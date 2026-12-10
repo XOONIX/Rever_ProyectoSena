@@ -1448,6 +1448,18 @@ select.campo_entrada option {
   height: 20px;
 }
 
+.contenedor_boton_google {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.contenedor_boton_google .boton_google {
+  width: 100%;
+}
+
 /* Enlaces del formulario */
 .enlaces_formulario {
   display: flex;

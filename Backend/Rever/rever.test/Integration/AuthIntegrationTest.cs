@@ -141,5 +141,29 @@ namespace rever.Tests.Integration
             var googleJson = await googleResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: TestContext.Current.CancellationToken);
             googleJson.GetProperty("token").GetString().Should().NotBeNullOrWhiteSpace();
         }
+
+        [Fact]
+        public async Task GoogleAuth_ConCredentialDeBotonOficial_RetornaJwtValido()
+        {
+            var client = _factory.CreateClient();
+
+            await _factory.EjecutarEnContextoAsync(async context =>
+            {
+                if (!await context.Rol.AnyAsync(r => r.IdRol == 3))
+                {
+                    context.Rol.Add(new Rol { IdRol = 3, Nombre = "Comprador" });
+                    await context.SaveChangesAsync();
+                }
+            });
+
+            var googleResp = await client.PostAsJsonAsync(
+                "/api/Auth/Google",
+                new GoogleAuthDto { Credential = "valid-google-id-token" },
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            googleResp.StatusCode.Should().Be(HttpStatusCode.OK);
+            var googleJson = await googleResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: TestContext.Current.CancellationToken);
+            googleJson.GetProperty("token").GetString().Should().NotBeNullOrWhiteSpace();
+        }
     }
 }
